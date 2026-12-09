@@ -1,0 +1,182 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db, ensureDatabaseReady } from './db/database';
+import { createDefaultSettings } from './db/seedData';
+import { BottomNav, type TabKey } from './components/BottomNav';
+import { DashboardPage } from './pages/DashboardPage';
+import { SubjectsPage } from './pages/SubjectsPage';
+import { ReviewPage } from './pages/ReviewPage';
+import { AiExplainPage } from './pages/AiExplainPage';
+import { AiTutorPage } from './pages/AiTutorPage';
+import { SettingsPage } from './pages/SettingsPage';
+import type { AiDraftPayload } from './types/models';
+import { initNativeStatusBar } from './utils/nativeBridge';
+import { isDueForReview } from './utils/srs';
+
+export default function App() {
+  const [ready, setReady] = useState(false);
+  const [initError, setInitError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
+  const [pendingAiDraft, setPendingAiDraft] = useState<AiDraftPayload | null>(null);
+  const [focusAiSettings, setFocusAiSettings] = useState(false);
+
+  useEffect(() => {
+    void initNativeStatusBar();
+    ensureDatabaseReady()
+      .then(() => setReady(true))
+      .catch((err) => {
+        setInitError((err as Error)?.message || '本地数据库初始化失败');
+      });
+  }, []);
+
+  const settings = useLiveQuery(() => db.settings.get('main'), []) ?? createDefaultSettings();
+  const subjects = useLiveQuery(() => db.subjects.toArray(), []) ?? [];
+  const chapters = useLiveQuery(() => db.chapters.toArray(), []) ?? [];
+  const tasks = useLiveQuery(() => db.tasks.toArray(), []) ?? [];
+  const focusSessions = useLiveQuery(() => db.focusSessions.toArray(), []) ?? [];
+  const mistakes = useLiveQuery(() => db.mistakes.toArray(), []) ?? [];
+  const flashcards = useLiveQuery(() => db.flashcards.toArray(), []) ?? [];
+  const chatSessions = useLiveQuery(() => db.chatSessions.toArray(), []) ?? [];
+  const chatMessages = useLiveQuery(() => db.chatMessages.toArray(), []) ?? [];
+  const vocabProgress = useLiveQuery(() => db.vocabProgress.toArray(), []) ?? [];
+  const mathFormulaProgress =
+    useLiveQuery(() => db.mathFormulaProgress.toArray(), []) ?? [];
+  const mathExamRecords =
+    useLiveQuery(() => db.mathExamRecords.toArray(), []) ?? [];
+  const mathMethods = useLiveQuery(() => db.mathMethods.toArray(), []) ?? [];
+  const mechCardProgress =
+    useLiveQuery(() => db.mechCardProgress.toArray(), []) ?? [];
+
+  const dueReviewCount = useMemo(() => {
+    const now = Date.now();
+    const dueM = mistakes.filter((m) => isDueForReview(m.nextReviewAt, now)).length;
+    const dueF = flashcards.filter((f) => isDueForReview(f.nextReviewAt, now)).length;
+    return dueM + dueF;
+  }, [mistakes, flashcards]);
+
+  const handleAskAi = (draft: AiDraftPayload) => {
+    setPendingAiDraft(draft);
+    setActiveTab('ai');
+  };
+
+  if (initError) {
+    return (
+      <div className="flex min-h-[100dvh] items-center justify-center bg-[#F5F7FA] p-6">
+        <div className="max-w-sm rounded-3xl border border-rose-200 bg-white p-6 text-center shadow-sm">
+          <div className="text-base font-bold text-rose-700">本地存储启动异常</div>
+          <p className="mt-2 text-xs text-slate-600">{initError}</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!ready) {
+    return (
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#F5F7FA] text-[#0F4C81]">
+        <div className="h-9 w-9 animate-spin rounded-full border-3 border-[#0F4C81]/20 border-t-[#0F4C81]" />
+        <p className="mt-3 text-xs font-medium text-slate-500">正在加载 selfproving 本地数据...</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-[100dvh] bg-slate-200/60">
+      <div className="mx-auto min-h-[100dvh] w-full max-w-md bg-[#F5F7FA] shadow-xl safe-top">
+        <main className="px-4 pt-3">
+          {activeTab === 'dashboard' && (
+            <DashboardPage
+              settings={settings}
+              subjects={subjects}
+              tasks={tasks}
+              focusSessions={focusSessions}
+              dueReviewCount={dueReviewCount}
+              onJumpToReview={() => setActiveTab('review')}
+              onJumpToAiPlanner={() =>
+                handleAskAi({
+                  personaId: 'planner',
+                  prompt:
+                    '请结合我目前的本地备考进度、距离初试的天数和待复习错题，帮我制定今天以及本周的数学二、英语二和机械设计基础复习安排。',
+                })
+              }
+            />
+          )}
+
+          {activeTab === 'subjects' && (
+            <SubjectsPage
+              subjects={subjects}
+              chapters={chapters}
+              vocabProgress={vocabProgress}
+              mathFormulaProgress={mathFormulaProgress}
+              mathExamRecords={mathExamRecords}
+              mathMethods={mathMethods}
+              mechCardProgress={mechCardProgress}
+              onAskAi={handleAskAi}
+            />
+          )}
+
+          {activeTab === 'review' && (
+            <ReviewPage
+              subjects={subjects}
+              mistakes={mistakes}
+              flashcards={flashcards}
+              onAskAi={handleAskAi}
+            />
+          )}
+
+          {activeTab === 'explain' && (
+            <AiExplainPage
+              settings={settings}
+              subjects={subjects}
+              chapters={chapters}
+              mistakes={mistakes}
+              focusSessions={focusSessions}
+              chatSessions={chatSessions}
+              chatMessages={chatMessages}
+              onOpenAiSettings={() => {
+                setFocusAiSettings(true);
+                setActiveTab('settings');
+              }}
+            />
+          )}
+
+          {activeTab === 'ai' && (
+            <AiTutorPage
+              settings={settings}
+              subjects={subjects}
+              chapters={chapters}
+              mistakes={mistakes}
+              focusSessions={focusSessions}
+              chatSessions={chatSessions}
+              chatMessages={chatMessages}
+              pendingDraft={pendingAiDraft}
+              onConsumeDraft={() => setPendingAiDraft(null)}
+              onOpenAiSettings={() => {
+                setFocusAiSettings(true);
+                setActiveTab('settings');
+              }}
+            />
+          )}
+
+          {activeTab === 'settings' && (
+            <SettingsPage
+              settings={settings}
+              subjects={subjects}
+              chapters={chapters}
+              focusSessions={focusSessions}
+              mistakes={mistakes}
+              flashcards={flashcards}
+              focusAiSection={focusAiSettings}
+              onClearFocusAiSection={() => setFocusAiSettings(false)}
+            />
+          )}
+        </main>
+
+        <BottomNav
+          activeTab={activeTab}
+          dueReviewCount={dueReviewCount}
+          onSelect={setActiveTab}
+        />
+      </div>
+    </div>
+  );
+}

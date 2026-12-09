@@ -1,0 +1,125 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+      "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.markdown-math {
+  line-height: 1.65;
+  word-break: break-word;
+}
+
+.markdown-math p {
+  margin-bottom: 0.5rem;
+}
+
+.markdown-math p:last-child {
+  margin-bottom: 0;
+}
+
+.markdown-math ul,
+.markdown-math ol {
+  padding-left: 1.25rem;
+  margin-bottom: 0.5rem;
+}
+
+.markdown-math ul {
+  list-style-type: disc;
+}
+
+.markdown-math ol {
+  list-style-type: decimal;
+}
+
+.markdown-math li {
+  margin-bottom: 0.25rem;
+}
+
+.markdown-math h1,
+.markdown-math h2,
+.markdown-math h3 {
+  font-weight: 700;
+  margin-top: 0.65rem;
+  margin-bottom: 0.35rem;
+  color: #0f172a;
+}
+
+.markdown-math code {
+  background-color: rgba(15, 76, 129, 0.08);
+  color: #0f4c81;
+  padding: 0.1rem 0.3rem;
+  border-radius: 0.3rem;
+  font-size: 0.85em;
+}
+
+.markdown-math pre {
+  background-color: #0f172a;
+  color: #f8fafc;
+  padding: 0.75rem;
+  border-radius: 0.75rem;
+  overflow-x: auto;
+  margin: 0.5rem 0;
+}
+
+.markdown-math pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+}
+
+.markdown-math .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.35rem 0;
+  margin: 0.45rem 0;
+}
+
+.markdown-math .katex {
+  font-size: 1.02em;
+}
+
+.markdown-math thead {
+  background-color: #f1f5f9;
+}
+
+.markdown-math th {
+  font-weight: 700;
+  color: #0f172a;
+  padding: 0.4rem 0.55rem;
+  border-bottom: 1px solid #e2e8f0;
+  white-space: nowrap;
+}
+
+.markdown-math td {
+  padding: 0.4rem 0.55rem;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: top;
+}
+
+.markdown-math tbody tr:last-child td {
+  border-bottom: none;
+}

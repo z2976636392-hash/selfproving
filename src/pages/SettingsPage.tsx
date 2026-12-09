@@ -1,0 +1,832 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BarChart3,
+  Bot,
+  CheckCircle2,
+  Database,
+  Download,
+  Eye,
+  EyeOff,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Save,
+  Search,
+  Trash2,
+  Upload,
+  Wifi,
+} from 'lucide-react';
+import {
+  db,
+  exportDatabaseBackup,
+  importDatabaseBackup,
+  resetDatabaseToDefaults,
+} from '../db/database';
+import { getTodayDateKey } from '../db/seedData';
+import type {
+  AppSettings,
+  Chapter,
+  Flashcard,
+  FocusSession,
+  MistakeItem,
+  Subject,
+} from '../types/models';
+import { fetchAvailableModels, testAiConnection } from '../utils/aiClient';
+import { exportJsonBackupFile } from '../utils/nativeBridge';
+import {
+  computeDailyStudySeries,
+  createId,
+  formatMinutes,
+} from '../utils/stats';
+
+interface SettingsPageProps {
+  settings: AppSettings;
+  subjects: Subject[];
+  chapters: Chapter[];
+  focusSessions: FocusSession[];
+  mistakes: MistakeItem[];
+  flashcards: Flashcard[];
+  focusAiSection?: boolean;
+  onClearFocusAiSection?: () => void;
+}
+
+const COLOR_SWATCHES = ['#0F4C81', '#0D9488', '#D97706', '#DC2626', '#7C3AED', '#2563EB'];
+
+export function SettingsPage({
+  settings,
+  subjects,
+  chapters,
+  focusSessions,
+  mistakes,
+  flashcards,
+  focusAiSection,
+  onClearFocusAiSection,
+}: SettingsPageProps) {
+  const aiSectionRef = useRef<HTMLElement | null>(null);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Target settings state
+  const [targetSchool, setTargetSchool] = useState(settings.targetSchool);
+  const [targetMajor, setTargetMajor] = useState(settings.targetMajor);
+  const [examDate, setExamDate] = useState(settings.examDate);
+  const [dailyGoalMinutes, setDailyGoalMinutes] = useState(settings.dailyGoalMinutes);
+  const [motto, setMotto] = useState(settings.motto);
+
+  // AI settings state (blank by default as requested)
+  const [baseUrl, setBaseUrl] = useState(settings.aiConfig.baseUrl);
+  const [apiKey, setApiKey] = useState(settings.aiConfig.apiKey);
+  const [model, setModel] = useState(settings.aiConfig.model);
+  const [includeProgressContext, setIncludeProgressContext] = useState(
+    settings.aiConfig.includeProgressContext,
+  );
+  const [showKey, setShowKey] = useState(false);
+  const [testingAi, setTestingAi] = useState(false);
+  const [fetchingModels, setFetchingModels] = useState(false);
+  const [availableModels, setAvailableModels] = useState<string[]>([]);
+  const [modelSearch, setModelSearch] = useState('');
+  const [aiStatusMsg, setAiStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(
+    null,
+  );
+  const lastAutoFetchKeyRef = useRef<string>('');
+
+  // Custom subject form
+  const [showAddSubject, setShowAddSubject] = useState(false);
+  const [subName, setSubName] = useState('');
+  const [subShort, setSubShort] = useState('');
+  const [subScore, setSubScore] = useState(100);
+  const [subColor, setSubColor] = useState(COLOR_SWATCHES[4]);
+
+  // Backup state
+  const [includeImagesInExport, setIncludeImagesInExport] = useState(true);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
+  useEffect(() => {
+    setTargetSchool(settings.targetSchool);
+    setTargetMajor(settings.targetMajor);
+    setExamDate(settings.examDate);
+    setDailyGoalMinutes(settings.dailyGoalMinutes);
+    setMotto(settings.motto);
+    setBaseUrl(settings.aiConfig.baseUrl);
+    setApiKey(settings.aiConfig.apiKey);
+    setModel(settings.aiConfig.model);
+    setIncludeProgressContext(settings.aiConfig.includeProgressContext);
+  }, [settings]);
+
+  useEffect(() => {
+    if (focusAiSection) {
+      aiSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      onClearFocusAiSection?.();
+    }
+  }, [focusAiSection, onClearFocusAiSection]);
+
+  const notify = (msg: string) => {
+    setFeedback(msg);
+    setTimeout(() => setFeedback(null), 3200);
+  };
+
+  const dailySeries = useMemo(
+    () => computeDailyStudySeries(focusSessions, 7),
+    [focusSessions],
+  );
+  const maxDayMinutes = Math.max(60, ...dailySeries.map((d) => d.minutes));
+  const totalFocusMinutes = focusSessions.reduce((s, x) => s + x.durationMinutes, 0);
+
+  const subjectFocusTotals = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const s of focusSessions) {
+      map.set(s.subjectId, (map.get(s.subjectId) ?? 0) + s.durationMinutes);
+    }
+    return subjects
+      .filter((sub) => sub.enabled)
+      .sort((a, b) => a.order - b.order)
+      .map((sub) => ({
+        subject: sub,
+        minutes: map.get(sub.id) ?? 0,
+      }));
+  }, [focusSessions, subjects]);
+
+  const handleSaveGoal = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await db.settings.update('main', {
+      targetSchool: targetSchool.trim() || '西安交通大学',
+      targetMajor: targetMajor.trim() || '机械工程（专硕）',
+      examDate: examDate || '2027-12-19',
+      dailyGoalMinutes: Math.max(30, dailyGoalMinutes),
+      motto: motto.trim(),
+    });
+    notify('考研目标与倒计时设置已保存');
+  };
+
+  const handleSaveAiConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await db.settings.update('main', {
+      aiConfig: {
+        baseUrl: baseUrl.trim(),
+        apiKey: apiKey.trim(),
+        model: model.trim(),
+        temperature: settings.aiConfig.temperature,
+        includeProgressContext,
+      },
+    });
+    setAiStatusMsg({ type: 'ok', text: 'AI 接口配置已保存到本机' });
+  };
+
+  const handleFetchModels = async (silent = false) => {
+    const trimmedUrl = baseUrl.trim();
+    const trimmedKey = apiKey.trim();
+    if (!trimmedUrl) {
+      if (!silent) {
+        setAiStatusMsg({ type: 'err', text: '请先填写接口地址（Base URL）再获取模型' });
+      }
+      return;
+    }
+    setFetchingModels(true);
+    if (!silent) setAiStatusMsg(null);
+    try {
+      const models = await fetchAvailableModels(trimmedUrl, trimmedKey);
+      setAvailableModels(models);
+      setModelSearch('');
+      if (!model.trim() && models.length > 0) {
+        setModel(models[0]);
+      }
+      setAiStatusMsg({
+        type: 'ok',
+        text: `已自动获取 ${models.length} 个可用模型${!model.trim() ? `，已默认选中 ${models[0]}` : '，可在下方下拉选择'}`,
+      });
+    } catch (err) {
+      if (!silent) {
+        setAiStatusMsg({
+          type: 'err',
+          text: (err as Error)?.message || '获取模型列表失败',
+        });
+      }
+    } finally {
+      setFetchingModels(false);
+    }
+  };
+
+  const handleAutoFetchOnBlur = () => {
+    const trimmedUrl = baseUrl.trim();
+    const trimmedKey = apiKey.trim();
+    const pairKey = `${trimmedUrl}|${trimmedKey}`;
+    if (
+      /^https?:\/\/.+/.test(trimmedUrl) &&
+      trimmedKey.length >= 8 &&
+      availableModels.length === 0 &&
+      lastAutoFetchKeyRef.current !== pairKey
+    ) {
+      lastAutoFetchKeyRef.current = pairKey;
+      void handleFetchModels(true);
+    }
+  };
+
+  const filteredModels = useMemo(() => {
+    const kw = modelSearch.trim().toLowerCase();
+    if (!kw) return availableModels;
+    return availableModels.filter((m) => m.toLowerCase().includes(kw));
+  }, [availableModels, modelSearch]);
+
+  const handleTestAi = async () => {
+    setTestingAi(true);
+    setAiStatusMsg(null);
+    const draftConfig = {
+      baseUrl: baseUrl.trim(),
+      apiKey: apiKey.trim(),
+      model: model.trim(),
+      temperature: settings.aiConfig.temperature,
+      includeProgressContext,
+    };
+    try {
+      await db.settings.update('main', { aiConfig: draftConfig });
+      const reply = await testAiConnection(draftConfig);
+      setAiStatusMsg({ type: 'ok', text: `连接测试通过：${reply}` });
+    } catch (err) {
+      setAiStatusMsg({
+        type: 'err',
+        text: (err as Error)?.message || '连接测试失败',
+      });
+    } finally {
+      setTestingAi(false);
+    }
+  };
+
+  const handleToggleSubject = async (sub: Subject) => {
+    await db.subjects.update(sub.id, { enabled: !sub.enabled });
+  };
+
+  const handleUpdateTargetScore = async (sub: Subject, score: number) => {
+    await db.subjects.update(sub.id, { targetScore: Math.max(10, Math.min(300, score)) });
+  };
+
+  const handleAddSubject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!subName.trim()) return;
+    const maxOrder = subjects.reduce((m, s) => Math.max(m, s.order), 0);
+    await db.subjects.add({
+      id: createId('subj'),
+      name: subName.trim(),
+      shortName: subShort.trim() || subName.trim().slice(0, 2),
+      subtitle: '自定义备考科目',
+      color: subColor,
+      targetScore: subScore || 100,
+      enabled: true,
+      order: maxOrder + 1,
+      isBuiltin: false,
+    });
+    setSubName('');
+    setSubShort('');
+    setShowAddSubject(false);
+    notify('已新增自定义科目');
+  };
+
+  const handleDeleteSubject = async (sub: Subject) => {
+    if (sub.isBuiltin) return;
+    await db.transaction('rw', [db.subjects, db.chapters], async () => {
+      await db.chapters.where('subjectId').equals(sub.id).delete();
+      await db.subjects.delete(sub.id);
+    });
+    notify(`已删除科目「${sub.name}」`);
+  };
+
+  const handleExportBackup = async () => {
+    try {
+      const payload = await exportDatabaseBackup(db, {
+        includeImages: includeImagesInExport,
+      });
+      const json = JSON.stringify(payload, null, 2);
+      const filename = `selfproving-backup-${getTodayDateKey()}.json`;
+      const res = await exportJsonBackupFile(filename, json);
+      notify(
+        res.method === 'share'
+          ? '已调起系统分享导出备份文件'
+          : `已下载备份文件：${filename}`,
+      );
+    } catch (err) {
+      notify(`导出失败：${(err as Error)?.message || '未知错误'}`);
+    }
+  };
+
+  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const { counts } = await importDatabaseBackup(parsed, db);
+      notify(
+        `恢复成功：${counts.subjects} 个科目、${counts.chapters} 章、${counts.mistakes} 道错题、${counts.flashcards} 张卡片`,
+      );
+    } catch (err) {
+      notify(`导入失败：${(err as Error)?.message || 'JSON 格式错误'}`);
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleResetDefaults = async () => {
+    if (!window.confirm('确定清空当前全部本地学习数据并恢复西交大机械专硕初始模板吗？')) {
+      return;
+    }
+    await resetDatabaseToDefaults(db);
+    notify('已恢复为初始模板数据');
+  };
+
+  return (
+    <div className="space-y-4 pb-24">
+      <header className="pt-1">
+        <h1 className="text-lg font-bold text-slate-900">我的与数据管理</h1>
+        <p className="text-xs text-slate-500">
+          所有学习记录与 API Key 均仅保存在本机，支持 JSON 随时备份换机
+        </p>
+      </header>
+
+      {feedback && (
+        <div className="flex items-center gap-2 rounded-2xl bg-emerald-600 px-3.5 py-2.5 text-xs font-medium text-white shadow-sm">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{feedback}</span>
+        </div>
+      )}
+
+      {/* 7-Day Study Statistics */}
+      <section className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-2xs">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <BarChart3 className="h-4 w-4 text-[#0F4C81]" />
+            <h2 className="text-sm font-bold text-slate-800">近 7 天专注投入</h2>
+          </div>
+          <span className="text-xs font-semibold text-[#0F4C81]">
+            累计 {formatMinutes(totalFocusMinutes)}
+          </span>
+        </div>
+
+        <div className="mt-4 grid h-28 grid-cols-7 items-end gap-2 px-1">
+          {dailySeries.map((day) => {
+            const pct = Math.round((day.minutes / maxDayMinutes) * 100);
+            return (
+              <div key={day.dateKey} className="flex h-full flex-col items-center justify-end gap-1">
+                <span className="text-[10px] text-slate-400 tabular-nums">
+                  {day.minutes > 0 ? `${day.minutes}m` : ''}
+                </span>
+                <div className="flex w-full flex-1 items-end">
+                  <div
+                    className="w-full rounded-t-lg bg-[#0F4C81]/85 transition-all"
+                    style={{ height: `${Math.max(day.minutes > 0 ? 12 : 4, pct)}%` }}
+                  />
+                </div>
+                <span className="text-[10px] text-slate-500">{day.label}</span>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="mt-4 space-y-2 border-t border-slate-100 pt-3">
+          {subjectFocusTotals.map(({ subject, minutes }) => {
+            const ratio =
+              totalFocusMinutes > 0
+                ? Math.round((minutes / totalFocusMinutes) * 100)
+                : 0;
+            return (
+              <div key={subject.id} className="flex items-center gap-2 text-xs">
+                <span className="w-12 shrink-0 font-medium text-slate-700">
+                  {subject.shortName}
+                </span>
+                <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                  <div
+                    className="h-full rounded-full"
+                    style={{ width: `${ratio}%`, backgroundColor: subject.color }}
+                  />
+                </div>
+                <span className="w-16 shrink-0 text-right text-[11px] text-slate-500 tabular-nums">
+                  {formatMinutes(minutes)}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* AI API Configuration (Blank by default as requested) */}
+      <section
+        ref={aiSectionRef}
+        className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-2xs"
+      >
+        <div className="flex items-center gap-2">
+          <Bot className="h-4 w-4 text-[#0F4C81]" />
+          <h2 className="text-sm font-bold text-slate-800">AI 助教接口配置（OpenAI 兼容）</h2>
+        </div>
+        <p className="mt-1 text-xs text-slate-500">
+          初始默认留空，你可以随时填入任意 OpenAI 兼容接口地址、API Key 和模型名称，凭证仅保存在本机。
+        </p>
+
+        <form onSubmit={handleSaveAiConfig} className="mt-3 space-y-2.5">
+          <div>
+            <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+              接口地址（Base URL）
+            </label>
+            <input
+              type="url"
+              value={baseUrl}
+              onChange={(e) => setBaseUrl(e.target.value)}
+              onBlur={handleAutoFetchOnBlur}
+              placeholder="例如：https://api.example.com/v1"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#0F4C81]"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+              API Key
+            </label>
+            <div className="relative">
+              <input
+                type={showKey ? 'text' : 'password'}
+                value={apiKey}
+                onChange={(e) => setApiKey(e.target.value)}
+                onBlur={handleAutoFetchOnBlur}
+                placeholder="填写你的 API Key（sk-...）"
+                className="w-full rounded-xl border border-slate-200 py-2 pl-3 pr-9 text-xs outline-none focus:border-[#0F4C81]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowKey((s) => !s)}
+                className="absolute right-2.5 top-2 text-slate-400"
+                aria-label="切换密钥可见性"
+              >
+                {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <div className="mb-1 flex items-center justify-between">
+              <label className="block text-[11px] font-semibold text-slate-600">
+                模型名称（Model）
+              </label>
+              <button
+                type="button"
+                onClick={() => void handleFetchModels(false)}
+                disabled={fetchingModels}
+                className="inline-flex items-center gap-1 rounded-lg bg-[#0F4C81]/10 px-2 py-0.5 text-[11px] font-semibold text-[#0F4C81] active:bg-[#0F4C81]/20 disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`h-3 w-3 ${fetchingModels ? 'animate-spin' : ''}`}
+                />
+                {fetchingModels ? '获取中...' : '自动获取模型'}
+              </button>
+            </div>
+
+            <input
+              type="text"
+              value={model}
+              onChange={(e) => setModel(e.target.value)}
+              placeholder="填完接口和 Key 后自动获取，或手动输入模型 ID"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#0F4C81]"
+            />
+
+            {availableModels.length > 0 && (
+              <div className="mt-2 space-y-1.5 rounded-2xl border border-sky-100 bg-sky-50/60 p-2.5">
+                <div className="flex items-center justify-between text-[11px] text-slate-600">
+                  <span className="font-semibold text-[#0F4C81]">
+                    已获取 {availableModels.length} 个模型，点击切换
+                  </span>
+                  {availableModels.length > 8 && (
+                    <span className="text-[10px] text-slate-400">
+                      筛选匹配 {filteredModels.length} 项
+                    </span>
+                  )}
+                </div>
+                {availableModels.length > 8 && (
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+                    <input
+                      type="text"
+                      value={modelSearch}
+                      onChange={(e) => setModelSearch(e.target.value)}
+                      placeholder="按关键词筛选模型（如 deepseek / qwen / gpt / gemini）"
+                      className="w-full rounded-xl border border-slate-200 bg-white py-1.5 pl-8 pr-3 text-xs outline-none focus:border-[#0F4C81]"
+                    />
+                  </div>
+                )}
+                <select
+                  value={filteredModels.includes(model) ? model : ''}
+                  onChange={(e) => {
+                    if (e.target.value) setModel(e.target.value);
+                  }}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs text-slate-800 outline-none focus:border-[#0F4C81]"
+                >
+                  <option value="">-- 从已获取的列表中选择模型 --</option>
+                  {filteredModels.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+
+          <label className="flex items-center gap-2 pt-0.5 text-xs text-slate-600">
+            <input
+              type="checkbox"
+              checked={includeProgressContext}
+              onChange={(e) => setIncludeProgressContext(e.target.checked)}
+              className="h-3.5 w-3.5 rounded accent-[#0F4C81]"
+            />
+            提问时自动附带本地进度摘要（倒计时/掌握度/错题数）
+          </label>
+
+          {aiStatusMsg && (
+            <div
+              className={`rounded-xl px-3 py-2 text-xs ${
+                aiStatusMsg.type === 'ok'
+                  ? 'bg-emerald-50 text-emerald-700'
+                  : 'bg-rose-50 text-rose-700'
+              }`}
+            >
+              {aiStatusMsg.text}
+            </div>
+          )}
+
+          <div className="flex gap-2 pt-1">
+            <button
+              type="submit"
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0F4C81] py-2 text-xs font-semibold text-white"
+            >
+              <Save className="h-3.5 w-3.5" />
+              保存接口配置
+            </button>
+            <button
+              type="button"
+              onClick={handleTestAi}
+              disabled={testingAi}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50"
+            >
+              <Wifi className="h-3.5 w-3.5" />
+              {testingAi ? '测试中...' : '测试连通性'}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      {/* Exam Goal Settings */}
+      <section className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-2xs">
+        <h2 className="text-sm font-bold text-slate-800">考研目标与倒计时设置</h2>
+        <form onSubmit={handleSaveGoal} className="mt-3 space-y-2.5">
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="mb-1 block text-[11px] text-slate-500">目标院校</label>
+              <input
+                type="text"
+                value={targetSchool}
+                onChange={(e) => setTargetSchool(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] text-slate-500">目标专业</label>
+              <input
+                type="text"
+                value={targetMajor}
+                onChange={(e) => setTargetMajor(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="mb-1 block text-[11px] text-slate-500">初试日期</label>
+              <input
+                type="date"
+                value={examDate}
+                onChange={(e) => setExamDate(e.target.value)}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-[11px] text-slate-500">每日专注目标（分钟）</label>
+              <input
+                type="number"
+                min={30}
+                max={960}
+                step={30}
+                value={dailyGoalMinutes}
+                onChange={(e) => setDailyGoalMinutes(Number(e.target.value) || 360)}
+                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+              />
+            </div>
+          </div>
+          <div>
+            <label className="mb-1 block text-[11px] text-slate-500">顶部激励语</label>
+            <input
+              type="text"
+              value={motto}
+              onChange={(e) => setMotto(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+            />
+          </div>
+          <button
+            type="submit"
+            className="w-full rounded-xl bg-slate-900 py-2 text-xs font-semibold text-white"
+          >
+            保存考研目标
+          </button>
+        </form>
+      </section>
+
+      {/* Subject Management */}
+      <section className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-2xs">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-sm font-bold text-slate-800">科目管理（自由增删与显隐）</h2>
+            <p className="text-[11px] text-slate-500">
+              前期可按需隐藏政治，专心主攻数二、英语二和机械设计基础
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowAddSubject((v) => !v)}
+            className="inline-flex items-center gap-1 rounded-full bg-[#0F4C81]/10 px-3 py-1 text-xs font-semibold text-[#0F4C81]"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            新增
+          </button>
+        </div>
+
+        {showAddSubject && (
+          <form
+            onSubmit={handleAddSubject}
+            className="mt-3 space-y-2 rounded-2xl border border-sky-100 bg-sky-50/70 p-3"
+          >
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={subName}
+                onChange={(e) => setSubName(e.target.value)}
+                placeholder="科目全称（如 复试机械制造）"
+                className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+              />
+              <input
+                type="text"
+                value={subShort}
+                onChange={(e) => setSubShort(e.target.value)}
+                placeholder="简称（2-3字）"
+                className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs"
+              />
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                {COLOR_SWATCHES.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setSubColor(c)}
+                    className={`h-5 w-5 rounded-full ${
+                      subColor === c ? 'ring-2 ring-slate-800 ring-offset-1' : ''
+                    }`}
+                    style={{ backgroundColor: c }}
+                  />
+                ))}
+              </div>
+              <input
+                type="number"
+                value={subScore}
+                onChange={(e) => setSubScore(Number(e.target.value) || 100)}
+                className="w-16 rounded-xl border border-slate-200 bg-white px-2 py-1 text-center text-xs"
+              />
+              <button
+                type="submit"
+                className="rounded-xl bg-[#0F4C81] px-3 py-1.5 text-xs font-semibold text-white"
+              >
+                添加
+              </button>
+            </div>
+          </form>
+        )}
+
+        <div className="mt-3 space-y-2">
+          {[...subjects]
+            .sort((a, b) => a.order - b.order)
+            .map((sub) => (
+              <div
+                key={sub.id}
+                className="flex items-center justify-between gap-2 rounded-2xl border border-slate-100 bg-slate-50/70 px-3 py-2"
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <span
+                    className="h-3 w-3 shrink-0 rounded-full"
+                    style={{ backgroundColor: sub.color }}
+                  />
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-semibold text-slate-800">
+                      {sub.name}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <label className="flex items-center gap-1 text-[11px] text-slate-500">
+                    目标
+                    <input
+                      type="number"
+                      defaultValue={sub.targetScore}
+                      onBlur={(e) =>
+                        handleUpdateTargetScore(sub, Number(e.target.value) || sub.targetScore)
+                      }
+                      className="w-12 rounded-lg border border-slate-200 bg-white px-1.5 py-0.5 text-center text-xs text-slate-700"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleSubject(sub)}
+                    className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                      sub.enabled
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : 'bg-slate-200 text-slate-500'
+                    }`}
+                  >
+                    {sub.enabled ? '启用' : '隐藏'}
+                  </button>
+                  {!sub.isBuiltin && (
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteSubject(sub)}
+                      className="p-1 text-slate-400 hover:text-rose-500"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+        </div>
+      </section>
+
+      {/* Local Data Backup & Restore */}
+      <section className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-2xs">
+        <div className="flex items-center gap-2">
+          <Database className="h-4 w-4 text-[#0F4C81]" />
+          <h2 className="text-sm font-bold text-slate-800">纯本地数据备份与恢复</h2>
+        </div>
+        <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+          <div className="rounded-xl bg-slate-50 py-2">
+            <div className="text-sm font-bold text-slate-800">{chapters.length}</div>
+            <div className="text-[10px] text-slate-500">考纲章节</div>
+          </div>
+          <div className="rounded-xl bg-slate-50 py-2">
+            <div className="text-sm font-bold text-slate-800">{mistakes.length}</div>
+            <div className="text-[10px] text-slate-500">错题记录</div>
+          </div>
+          <div className="rounded-xl bg-slate-50 py-2">
+            <div className="text-sm font-bold text-slate-800">{flashcards.length}</div>
+            <div className="text-[10px] text-slate-500">抽背卡片</div>
+          </div>
+        </div>
+
+        <label className="mt-3 flex items-center gap-2 text-xs text-slate-600">
+          <input
+            type="checkbox"
+            checked={includeImagesInExport}
+            onChange={(e) => setIncludeImagesInExport(e.target.checked)}
+            className="h-3.5 w-3.5 rounded accent-[#0F4C81]"
+          />
+          导出备份时包含错题与聊天图片（文件体积会略大）
+        </label>
+
+        <input
+          ref={importInputRef}
+          type="file"
+          accept="application/json,.json"
+          onChange={handleImportFile}
+          className="hidden"
+        />
+
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={handleExportBackup}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0F4C81] py-2.5 text-xs font-semibold text-white"
+          >
+            <Download className="h-3.5 w-3.5" />
+            导出 JSON 备份
+          </button>
+          <button
+            type="button"
+            onClick={() => importInputRef.current?.click()}
+            className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 py-2.5 text-xs font-semibold text-slate-700"
+          >
+            <Upload className="h-3.5 w-3.5" />
+            从 JSON 恢复
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleResetDefaults}
+          className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50/70 py-2 text-xs font-medium text-rose-600"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+          重置为初始西交大专硕模板
+        </button>
+      </section>
+    </div>
+  );
+}

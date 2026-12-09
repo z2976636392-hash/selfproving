@@ -1,0 +1,362 @@
+[
+  {
+    "id": "mf-h2-1-1",
+    "category": "函数极限连续",
+    "code": "1.1",
+    "title": "1.1 函数的基本性质（判定与周期结论）",
+    "prompt": "默写/回顾「函数极限连续」中 **1.1 函数的基本性质（判定与周期结论）** 的核心公式、概念与用法要点",
+    "formula": "| 性质 | 判据 | 常用结论 |\n| --- | --- | --- |\n| 奇偶 | $f(-x)=\\pm f(x)$ | 奇×奇=偶，偶×偶=偶，奇×偶=奇；奇函数在对称区间积分为 0 |\n| 周期 | $f(x+T)=f(x)$ | $\\sin x,\\cos x$：$2\\pi$；$\\tan x,\\cot x$：$\\pi$；$\\sin^2x$：$\\pi$；$\\vert \\sin x\\vert $：$\\pi$ |\n| 有界 | 存在 $M$ 使 $\\vert f\\vert \\le M$ | 闭区间上连续 ⇒ 有界 |\n| 单调 | 用 $f'$ 符号判定 | 复合：同增异减 |\n\n**复合与反函数**：$y=f(u),\\ u=g(x)$ 复合后定义域需 $g$ 的值域落在 $f$ 的定义域内；反函数图像与原函数关于 $y=x$ 对称。"
+  },
+  {
+    "id": "mf-h2-1-2",
+    "category": "函数极限连续",
+    "code": "1.2",
+    "title": "1.2 极限的定义与性质",
+    "prompt": "默写/回顾「函数极限连续」中 **1.2 极限的定义与性质** 的核心公式、概念与用法要点",
+    "formula": "- **数列极限** $\\lim_{n\\to\\infty}a_n=A$：$\\forall\\varepsilon>0,\\ \\exists N,\\ n>N$ 时 $|a_n-A|<\\varepsilon$。\n- **函数极限** $\\lim_{x\\to x_0}f(x)=A$：$\\forall\\varepsilon>0,\\exists\\delta>0,\\ 0<|x-x_0|<\\delta$ 时 $|f(x)-A|<\\varepsilon$。\n- **局部保号性**：$\\lim f(x)=A>0$ ⇒ 某去心邻域内 $f(x)>0$（反之若邻域内 $f\\ge0$，则 $A\\ge0$）。\n- **极限与无穷小**：$\\lim f=A \\iff f=A+\\alpha$，$\\alpha\\to0$。\n- **夹逼准则**：$g\\le f\\le h$，$\\lim g=\\lim h=A$ ⇒ $\\lim f=A$。\n- **单调有界准则**：单调递增且有上界（或递减有下界）⇒ 极限存在（数列极限主用）。\n- **左右极限**：$\\lim f=A \\iff f(x_0^+)=f(x_0^-)=A$（分段点、$|x|$、$e^{1/x}$、$\\arctan(1/x)$ 必查）。"
+  },
+  {
+    "id": "mf-h2-1-3",
+    "category": "函数极限连续",
+    "code": "1.3",
+    "title": "1.3 两个重要极限及常用变形",
+    "prompt": "默写/回顾「函数极限连续」中 **1.3 两个重要极限及常用变形** 的核心公式、概念与用法要点",
+    "formula": "$$\\lim_{x\\to0}\\frac{\\sin x}{x}=1,\\qquad \\lim_{x\\to\\infty}\\left(1+\\frac1x\\right)^x=e,\\qquad \\lim_{x\\to0}(1+x)^{1/x}=e$$\n\n| 变形 | 结果 |\n| --- | --- |\n| $\\lim_{x\\to0}\\frac{\\arcsin x}{x}=\\frac{\\tan x}{x}=\\frac{\\arctan x}{x}=\\frac{\\ln(1+x)}{x}=1$ | 1 |\n| $\\lim_{x\\to0}\\frac{e^x-1}{x}=1$，$\\lim_{x\\to0}\\frac{a^x-1}{x}=\\ln a$ | — |\n| $\\lim_{x\\to0}\\frac{1-\\cos x}{x^2}=\\frac12$ | $\\frac12$ |\n| $\\lim_{x\\to0}(1+ax)^{b/x}=e^{ab}$ | — |\n| $\\lim_{x\\to\\infty}\\left(1+\\frac{a}{x}\\right)^{bx}=e^{ab}$ | — |\n| $\\lim_{n\\to\\infty}\\sqrt[n]{n}=1$，$\\lim_{n\\to\\infty}\\sqrt[n]{a}=1\\ (a>0)$ | 1 |\n| $\\lim_{x\\to0^+}x^x=1$，$\\lim_{x\\to0^+}x\\ln x=0$ | — |\n| $\\lim_{x\\to0}\\frac{(1+x)^\\alpha-1}{x}=\\alpha$ | — |\n| $\\lim_{x\\to0}\\left(\\frac{1}{x}-\\frac{1}{\\sin x}\\right)=0$，$\\lim_{x\\to0}\\left(\\frac1{x^2}-\\frac1{\\sin^2x}\\right)=-\\frac13$ | 高频 |"
+  },
+  {
+    "id": "mf-h2-1-4",
+    "category": "函数极限连续",
+    "code": "1.4",
+    "title": "1.4 等价无穷小（$x\\to0$，**乘除可换、加减慎换**）",
+    "prompt": "默写/回顾「函数极限连续」中 **1.4 等价无穷小（$x\\to0$，**乘除可换、加减慎换**）** 的核心公式、概念与用法要点",
+    "formula": "| 基本组 | 三阶组（做极限/泰勒题常用） |\n| --- | --- |\n| $\\sin x\\sim x$，$\\tan x\\sim x$ | $x-\\sin x\\sim\\dfrac{x^3}{6}$ |\n| $\\arcsin x\\sim x$，$\\arctan x\\sim x$ | $\\tan x-x\\sim\\dfrac{x^3}{3}$ |\n| $\\ln(1+x)\\sim x$，$e^x-1\\sim x$ | $\\arcsin x-x\\sim\\dfrac{x^3}{6}$ |\n| $a^x-1\\sim x\\ln a$ | $x-\\arctan x\\sim\\dfrac{x^3}{3}$ |\n| $1-\\cos x\\sim\\dfrac{x^2}{2}$ | $\\tan x-\\sin x\\sim\\dfrac{x^3}{2}$ |\n| $(1+x)^\\alpha-1\\sim\\alpha x$ | $x-\\ln(1+x)\\sim\\dfrac{x^2}{2}$ |\n| $\\log_a(1+x)\\sim\\dfrac{x}{\\ln a}$ | $\\ln(1+x)-x\\sim-\\dfrac{x^2}{2}$ |\n| $\\sqrt[n]{1+x}-1\\sim\\dfrac{x}{n}$ | $1-\\cos^2x\\sim x^2$ |\n\n**无穷小阶的定义**：$\\lim\\frac{\\beta}{\\alpha}=0$ ⇒ $\\beta$ 是比 $\\alpha$ 高阶的无穷小，记 $\\beta=o(\\alpha)$；$\\lim\\frac{\\beta}{\\alpha}=c\\ne0$ ⇒ 同阶；$=1$ ⇒ 等价。"
+  },
+  {
+    "id": "mf-h2-1-5",
+    "category": "函数极限连续",
+    "code": "1.5",
+    "title": "1.5 泰勒 / 麦克劳林展开（$x\\to0$，带佩亚诺余项）",
+    "prompt": "默写/回顾「函数极限连续」中 **1.5 泰勒 / 麦克劳林展开（$x\\to0$，带佩亚诺余项）** 的核心公式、概念与用法要点",
+    "formula": "| 函数 | 展开（记到 3–5 阶就够用） |\n| --- | --- |\n| $e^x$ | $1+x+\\dfrac{x^2}{2!}+\\dfrac{x^3}{3!}+\\cdots+o(x^n)$ |\n| $\\sin x$ | $x-\\dfrac{x^3}{3!}+\\dfrac{x^5}{5!}-\\cdots$ |\n| $\\cos x$ | $1-\\dfrac{x^2}{2!}+\\dfrac{x^4}{4!}-\\cdots$ |\n| $\\ln(1+x)$ | $x-\\dfrac{x^2}{2}+\\dfrac{x^3}{3}-\\cdots$ |\n| $(1+x)^\\alpha$ | $1+\\alpha x+\\dfrac{\\alpha(\\alpha-1)}{2!}x^2+\\cdots$ |\n| $\\dfrac{1}{1-x}$ | $1+x+x^2+\\cdots$ |\n| $\\tan x$ | $x+\\dfrac{x^3}{3}+\\dfrac{2x^5}{15}+\\cdots$ |\n| $\\arcsin x$ | $x+\\dfrac{x^3}{6}+\\dfrac{3x^5}{40}+\\cdots$ |\n| $\\arctan x$ | $x-\\dfrac{x^3}{3}+\\dfrac{x^5}{5}-\\cdots$ |\n| $\\sqrt{1+x}$ | $1+\\dfrac{x}{2}-\\dfrac{x^2}{8}+\\dfrac{x^3}{16}+\\cdots$ |\n| $\\ln\\dfrac{1+x}{1-x}$ | $2\\left(x+\\dfrac{x^3}{3}+\\dfrac{x^5}{5}+\\cdots\\right)$ |\n\n**带拉格朗日余项的泰勒公式**：\n$$f(x)=\\sum_{k=0}^{n}\\frac{f^{(k)}(x_0)}{k!}(x-x_0)^k+\\frac{f^{(n+1)}(\\xi)}{(n+1)!}(x-x_0)^{n+1}$$"
+  },
+  {
+    "id": "mf-h2-1-6",
+    "category": "函数极限连续",
+    "code": "1.6",
+    "title": "1.6 求极限的固定套路",
+    "prompt": "默写/回顾「函数极限连续」中 **1.6 求极限的固定套路** 的核心公式、概念与用法要点",
+    "formula": "1. **先定型**：$\\frac00,\\frac\\infty\\infty,0\\cdot\\infty,\\infty-\\infty,1^\\infty,0^0,\\infty^0$。\n2. $\\frac00/\\frac\\infty\\infty$：等价无穷小 → 洛必达 → 泰勒（**泰勒优先于洛必达**，多项式题更快）。\n3. $0\\cdot\\infty$：化为 $\\frac{0}{1/\\infty}$ 或 $\\frac{\\infty}{1/0}$。\n4. $\\infty-\\infty$：通分、有理化、提公因子、倒代换 $x=1/t$。\n5. $1^\\infty$：$\\lim u^v=e^{\\lim v(u-1)}$；$0^0,\\infty^0$：取对数。\n6. 数列极限：夹逼 / 单调有界 / 定积分定义 $\\lim\\limits_{n\\to\\infty}\\frac1n\\sum\\limits_{i=1}^{n}f\\!\\left(\\frac in\\right)=\\int_0^1f(x)\\,dx$ / 转化为函数极限用洛必达。\n7. 含变上限积分：先用等价无穷小或洛必达，配合 1.7 的变限求导。"
+  },
+  {
+    "id": "mf-h2-1-7",
+    "category": "函数极限连续",
+    "code": "1.7",
+    "title": "1.7 连续与间断",
+    "prompt": "默写/回顾「函数极限连续」中 **1.7 连续与间断** 的核心公式、概念与用法要点",
+    "formula": "- **连续**：$\\lim_{x\\to x_0}f(x)=f(x_0)$（三要素：有定义、极限存在、相等）。\n- **间断点分类**：\n  - 第一类：左右极限都存在。相等但不等于函数值 ⇒ **可去**；不相等 ⇒ **跳跃**。\n  - 第二类：至少一侧极限不存在（含 $\\infty$ ⇒ **无穷间断**，振荡 ⇒ **振荡间断**）。\n- **闭区间连续函数的四大性质**：有界性、最值性、介值性（$f(a)\\ne f(b)$ 则取遍二者之间一切值）、零点定理（$f(a)f(b)<0$ ⇒ 存在零点）。"
+  },
+  {
+    "id": "mf-h2-2-1",
+    "category": "一元微分学",
+    "code": "2.1",
+    "title": "2.1 导数定义（必背的三种写法）",
+    "prompt": "默写/回顾「一元微分学」中 **2.1 导数定义（必背的三种写法）** 的核心公式、概念与用法要点",
+    "formula": "$$f'(x_0)=\\lim_{\\Delta x\\to0}\\frac{f(x_0+\\Delta x)-f(x_0)}{\\Delta x}=\\lim_{x\\to x_0}\\frac{f(x)-f(x_0)}{x-x_0}$$\n\n- 可导 ⇒ 连续；连续 ⇏ 可导。\n- **分段点求导**：必须用定义分别算左右导数，相等才可导。\n- **凑定义式**：$\\lim\\limits_{h\\to0}\\frac{f(x_0+ah)-f(x_0+bh)}{h}=(a-b)f'(x_0)$。\n- **绝对值/含 $|x-x_0|$ 因子**：$f(x)=|x-x_0|g(x)$ 在 $x_0$ 可导 $\\iff g(x_0)=0$。\n- 导数的几何意义：切线 $y-f(x_0)=f'(x_0)(x-x_0)$；法线 $y-f(x_0)=-\\dfrac{1}{f'(x_0)}(x-x_0)$。\n- 单侧导数存在 ⇔ 左右导数相等。"
+  },
+  {
+    "id": "mf-h2-2-2",
+    "category": "一元微分学",
+    "code": "2.2",
+    "title": "2.2 基本求导公式表",
+    "prompt": "默写/回顾「一元微分学」中 **2.2 基本求导公式表** 的核心公式、概念与用法要点",
+    "formula": "| 原函数 | 导数 | 原函数 | 导数 |\n| --- | --- | --- | --- |\n| $x^\\mu$ | $\\mu x^{\\mu-1}$ | $\\arcsin x$ | $\\dfrac{1}{\\sqrt{1-x^2}}$ |\n| $a^x$ | $a^x\\ln a$ | $\\arccos x$ | $-\\dfrac{1}{\\sqrt{1-x^2}}$ |\n| $e^x$ | $e^x$ | $\\arctan x$ | $\\dfrac{1}{1+x^2}$ |\n| $\\log_a x$ | $\\dfrac{1}{x\\ln a}$ | $\\operatorname{arccot}x$ | $-\\dfrac{1}{1+x^2}$ |\n| $\\ln\\vert x\\vert $ | $\\dfrac1x$ | $\\sinh x$ | $\\cosh x$ |\n| $\\sin x$ | $\\cos x$ | $\\cosh x$ | $\\sinh x$ |\n| $\\cos x$ | $-\\sin x$ | $\\tanh x$ | $\\operatorname{sech}^2x$ |\n| $\\tan x$ | $\\sec^2x$ | $\\ln(x+\\sqrt{x^2+a^2})$ | $\\dfrac{1}{\\sqrt{x^2+a^2}}$ |\n| $\\cot x$ | $-\\csc^2x$ | $\\ln(x+\\sqrt{x^2-a^2})$ | $\\dfrac{1}{\\sqrt{x^2-a^2}}$ |\n| $\\sec x$ | $\\sec x\\tan x$ | $\\ln\\left\\vert \\dfrac{a+x}{a-x}\\right\\vert $ | $\\dfrac{2a}{a^2-x^2}$ |\n| $\\csc x$ | $-\\csc x\\cot x$ | $\\arctan\\dfrac{x}{a}$ | $\\dfrac{a}{a^2+x^2}$ |"
+  },
+  {
+    "id": "mf-h2-2-3",
+    "category": "一元微分学",
+    "code": "2.3",
+    "title": "2.3 求导法则",
+    "prompt": "默写/回顾「一元微分学」中 **2.3 求导法则** 的核心公式、概念与用法要点",
+    "formula": "| 类型 | 公式 |\n| --- | --- |\n| 四则 | $(u\\pm v)'=u'\\pm v'$，$(uv)'=u'v+uv'$，$\\left(\\dfrac uv\\right)'=\\dfrac{u'v-uv'}{v^2}$ |\n| 复合（链式） | $\\dfrac{dy}{dx}=\\dfrac{dy}{du}\\cdot\\dfrac{du}{dx}$ |\n| 反函数 | $\\dfrac{dx}{dy}=\\dfrac{1}{y'}$，$\\dfrac{d^2x}{dy^2}=-\\dfrac{y''}{(y')^3}$ |\n| 参数方程 | $\\dfrac{dy}{dx}=\\dfrac{y'(t)}{x'(t)}$，$\\dfrac{d^2y}{dx^2}=\\dfrac{y''(t)x'(t)-y'(t)x''(t)}{[x'(t)]^3}$ |\n| 隐函数 $F(x,y)=0$ | $\\dfrac{dy}{dx}=-\\dfrac{F_x}{F_y}$，$\\dfrac{d^2y}{dx^2}=-\\dfrac{F_{xx}F_y^2-2F_{xy}F_xF_y+F_{yy}F_x^2}{F_y^3}$ |\n| 幂指函数 $u^v$ | $(u^v)'=u^v\\left(v'\\ln u+v\\dfrac{u'}{u}\\right)$（或取对数） |\n| 对数求导 | 连乘/连除/根式：先取 $\\ln$ 再求导 |\n| 高阶·莱布尼茨 | $(uv)^{(n)}=\\sum\\limits_{k=0}^{n}C_n^k u^{(k)}v^{(n-k)}$ |\n\n**常用 $n$ 阶导数**：$(e^{ax})^{(n)}=a^ne^{ax}$；$(\\sin x)^{(n)}=\\sin\\left(x+\\frac{n\\pi}{2}\\right)$；$(\\cos x)^{(n)}=\\cos\\left(x+\\frac{n\\pi}{2}\\right)$；\n$\\left(\\dfrac{1}{x+a}\\right)^{(n)}=\\dfrac{(-1)^nn!}{(x+a)^{n+1}}$；$(\\ln x)^{(n)}=\\dfrac{(-1)^{n-1}(n-1)!}{x^n}$。"
+  },
+  {
+    "id": "mf-h2-2-4",
+    "category": "一元微分学",
+    "code": "2.4",
+    "title": "2.4 微分",
+    "prompt": "默写/回顾「一元微分学」中 **2.4 微分** 的核心公式、概念与用法要点",
+    "formula": "$$dy=f'(x)\\,dx,\\qquad f(x_0+\\Delta x)\\approx f(x_0)+f'(x_0)\\Delta x$$\n\n- **一阶微分形式不变性**：无论 $u$ 是自变量还是中间变量，$dy=f'(u)\\,du$ 形式相同（隐函数、参数方程求导常用）。\n- 常用近似（数二不考\"近似\"类大题，仅备用）：$\\sin x\\approx x$，$\\tan x\\approx x$，$e^x\\approx1+x$，$\\ln(1+x)\\approx x$，$(1+x)^\\alpha\\approx1+\\alpha x$。"
+  },
+  {
+    "id": "mf-h2-2-5",
+    "category": "一元微分学",
+    "code": "2.5",
+    "title": "2.5 微分中值定理（数二证明题核心）",
+    "prompt": "默写/回顾「一元微分学」中 **2.5 微分中值定理（数二证明题核心）** 的核心公式、概念与用法要点",
+    "formula": "| 定理 | 条件 | 结论 |\n| --- | --- | --- |\n| 费马 | $x_0$ 为内部极值点且可导 | $f'(x_0)=0$ |\n| 罗尔 | $[a,b]$ 连续，$(a,b)$ 可导，$f(a)=f(b)$ | $\\exists\\xi\\in(a,b)$，$f'(\\xi)=0$ |\n| 拉格朗日 | $[a,b]$ 连续，$(a,b)$ 可导 | $f(b)-f(a)=f'(\\xi)(b-a)$ |\n| 柯西 | 同拉氏，且 $g'(x)\\ne0$ | $\\dfrac{f(b)-f(a)}{g(b)-g(a)}=\\dfrac{f'(\\xi)}{g'(\\xi)}$ |\n| 泰勒 | $n+1$ 阶可导 | 见 1.5 的带余项形式 |\n| 积分中值 | $f$ 在 $[a,b]$ 连续 | $\\exists\\xi$，$\\int_a^bf=f(\\xi)(b-a)$ |\n\n**辅助函数构造套路（看到结论先想 $F$）**：\n\n| 要证的结论 | 构造的 $F(x)$ |\n| --- | --- |\n| $f'(\\xi)=0$ | 直接罗尔 |\n| $f'(\\xi)=k$ | $F=f(x)-kx$ |\n| $f'(\\xi)+f(\\xi)=0$ | $F=e^{x}f(x)$ |\n| $f'(\\xi)+\\lambda f(\\xi)=0$ | $F=e^{\\lambda x}f(x)$ |\n| $\\xi f'(\\xi)+f(\\xi)=0$ | $F=xf(x)$ |\n| $\\xi f'(\\xi)-f(\\xi)=0$ | $F=\\dfrac{f(x)}{x}$ |\n| $\\xi f'(\\xi)+nf(\\xi)=0$ | $F=x^nf(x)$ |\n| $f'(\\xi)f(\\xi)$ 型 | $F=f^2(x)$ |\n| $\\dfrac{f'(\\xi)}{f(\\xi)}=k$ | $F=\\ln f(x)-kx$ |\n| 含 $f''(\\xi)$ | 在 $\\xi$ 或端点展开泰勒 |\n| 两个中值 $\\xi,\\eta$ | 两次拉氏 / 一次拉氏 + 一次柯西，区间分开取 |"
+  },
+  {
+    "id": "mf-h2-2-6",
+    "category": "一元微分学",
+    "code": "2.6",
+    "title": "2.6 单调性、极值、凹凸、拐点、渐近线",
+    "prompt": "默写/回顾「一元微分学」中 **2.6 单调性、极值、凹凸、拐点、渐近线** 的核心公式、概念与用法要点",
+    "formula": "- 单调：$f'>0$ 增，$f'<0$ 减（区间内）。\n- 极值必要条件：$f'(x_0)=0$ 或不存在（不可导点也要查）。\n- 第一充分：$f'$ 在 $x_0$ 两侧变号（左正右负 ⇒ 极大）。\n- 第二充分：$f'(x_0)=0,\\ f''(x_0)\\ne0$ ⇒ $f''<0$ 极大，$f''>0$ 极小；$f''=0$ 需回第一充分。\n- 凹凸：$f''>0$ ⇒ 曲线**凹**（开口向上、\"下凸\"，弦在曲线上方）；$f''<0$ ⇒ **凸**。\n- 拐点：$f''=0$ 或不存在，且**两侧凹凸性改变**。\n- 渐近线：\n  - 垂直：$\\lim\\limits_{x\\to a^+}f(x)=\\infty$ ⇒ $x=a$；\n  - 水平：$\\lim\\limits_{x\\to\\infty}f(x)=b$ ⇒ $y=b$；\n  - 斜：$k=\\lim\\limits_{x\\to\\infty}\\dfrac{f(x)}{x},\\ b=\\lim\\limits_{x\\to\\infty}[f(x)-kx]$ ⇒ $y=kx+b$（$k\\ne0$）。"
+  },
+  {
+    "id": "mf-h2-2-7",
+    "category": "一元微分学",
+    "code": "2.7",
+    "title": "2.7 曲率与曲率半径（大纲含弧微分、曲率概念、曲率圆与曲率半径）",
+    "prompt": "默写/回顾「一元微分学」中 **2.7 曲率与曲率半径（大纲含弧微分、曲率概念、曲率圆与曲率半径）** 的核心公式、概念与用法要点",
+    "formula": "$$K=\\frac{|y''|}{(1+y'^2)^{3/2}},\\qquad R=\\frac1K$$\n- 参数式：$K=\\dfrac{|x'y''-y'x''|}{(x'^2+y'^2)^{3/2}}$；极坐标 $\\rho=\\rho(\\theta)$ 用参数式代 $x=\\rho\\cos\\theta,\\ y=\\rho\\sin\\theta$。\n- 弧微分：$ds=\\sqrt{1+y'^2}\\,dx=\\sqrt{x'^2+y'^2}\\,dt=\\sqrt{\\rho^2+\\rho'^2}\\,d\\theta$。\n\n> 提示：部分复习资料称\"数二不考曲率\"，但历年大纲与真题（如抛物线/摆线求曲率半径）出现过；以你当年官方大纲为准，概念与公式记住成本很低。"
+  },
+  {
+    "id": "mf-h2-2-8",
+    "category": "一元微分学",
+    "code": "2.8",
+    "title": "2.8 不等式与方程根（证明题两大流派）",
+    "prompt": "默写/回顾「一元微分学」中 **2.8 不等式与方程根（证明题两大流派）** 的核心公式、概念与用法要点",
+    "formula": "- **不等式常用套路**：移项造 $F$ 求导判单调；用拉格朗日/泰勒；用最值；用常见不等式（见第八章）。\n- **根的个数**：令 $F(x)=0$，用 $F'$ 定单调区间 → 每段至多一根；再用介值定理保证至少一根（端点异号或极限符号）。\n- **含参讨论**：分离参数 $a=\\varphi(x)$，转化为 $y=a$ 与 $y=\\varphi(x)$ 的交点个数，画单调性与极值。"
+  },
+  {
+    "id": "mf-h2-3-1",
+    "category": "一元积分学",
+    "code": "3.1",
+    "title": "3.1 原函数与不定积分",
+    "prompt": "默写/回顾「一元积分学」中 **3.1 原函数与不定积分** 的核心公式、概念与用法要点",
+    "formula": "- 连续 ⇒ 原函数存在；含跳跃/无穷间断 ⇒ 原函数不存在（**振荡间断可能有原函数**）。\n- $\\left(\\int f\\,dx\\right)'=f(x)$，$\\int f'(x)\\,dx=f(x)+C$。\n- 不定积分结果必须 $+C$。"
+  },
+  {
+    "id": "mf-h2-3-2",
+    "category": "一元积分学",
+    "code": "3.2",
+    "title": "3.2 基本积分表",
+    "prompt": "默写/回顾「一元积分学」中 **3.2 基本积分表** 的核心公式、概念与用法要点",
+    "formula": "| 积分 | 结果 | 积分 | 结果 |\n| --- | --- | --- | --- |\n| $\\int x^\\mu dx$ | $\\dfrac{x^{\\mu+1}}{\\mu+1}+C\\ (\\mu\\ne-1)$ | $\\int\\sec^2x\\,dx$ | $\\tan x+C$ |\n| $\\int\\dfrac{dx}{x}$ | $\\ln\\vert x\\vert +C$ | $\\int\\csc^2x\\,dx$ | $-\\cot x+C$ |\n| $\\int a^x dx$ | $\\dfrac{a^x}{\\ln a}+C$ | $\\int\\sec x\\tan x\\,dx$ | $\\sec x+C$ |\n| $\\int e^x dx$ | $e^x+C$ | $\\int\\csc x\\cot x\\,dx$ | $-\\csc x+C$ |\n| $\\int\\sin x\\,dx$ | $-\\cos x+C$ | $\\int\\tan x\\,dx$ | $-\\ln\\vert \\cos x\\vert +C$ |\n| $\\int\\cos x\\,dx$ | $\\sin x+C$ | $\\int\\cot x\\,dx$ | $\\ln\\vert \\sin x\\vert +C$ |\n| $\\int\\dfrac{dx}{1+x^2}$ | $\\arctan x+C$ | $\\int\\sec x\\,dx$ | $\\ln\\vert \\sec x+\\tan x\\vert +C$ |\n| $\\int\\dfrac{dx}{\\sqrt{1-x^2}}$ | $\\arcsin x+C$ | $\\int\\csc x\\,dx$ | $\\ln\\vert \\csc x-\\cot x\\vert +C$ |\n| $\\int\\dfrac{dx}{a^2+x^2}$ | $\\dfrac1a\\arctan\\dfrac xa+C$ | $\\int\\dfrac{dx}{x^2-a^2}$ | $\\dfrac{1}{2a}\\ln\\left\\vert \\dfrac{x-a}{x+a}\\right\\vert +C$ |\n| $\\int\\dfrac{dx}{\\sqrt{a^2-x^2}}$ | $\\arcsin\\dfrac xa+C$ | $\\int\\dfrac{dx}{\\sqrt{x^2\\pm a^2}}$ | $\\ln\\left\\vert x+\\sqrt{x^2\\pm a^2}\\right\\vert +C$ |\n| $\\int\\sqrt{a^2-x^2}\\,dx$ | $\\dfrac x2\\sqrt{a^2-x^2}+\\dfrac{a^2}{2}\\arcsin\\dfrac xa+C$ | $\\int\\ln x\\,dx$ | $x\\ln x-x+C$ |\n| $\\int\\dfrac{dx}{\\sqrt{x^2+a^2}}$ | $\\ln\\left(x+\\sqrt{x^2+a^2}\\right)+C$ | $\\int\\dfrac{x\\,dx}{\\sqrt{x^2+a^2}}$ | $\\sqrt{x^2+a^2}+C$ |\n\n**两个高频\"公式型\"积分**：\n$$\\int e^{ax}\\sin bx\\,dx=\\frac{e^{ax}(a\\sin bx-b\\cos bx)}{a^2+b^2}+C,\\qquad\n\\int e^{ax}\\cos bx\\,dx=\\frac{e^{ax}(a\\cos bx+b\\sin bx)}{a^2+b^2}+C$$"
+  },
+  {
+    "id": "mf-h2-3-3",
+    "category": "一元积分学",
+    "code": "3.3",
+    "title": "3.3 三大积分方法",
+    "prompt": "默写/回顾「一元积分学」中 **3.3 三大积分方法** 的核心公式、概念与用法要点",
+    "formula": "| 方法 | 适用 | 要点 |\n| --- | --- | --- |\n| 凑微分 | 被积函数是\"内层导数×外层函数\" | $\\int f(\\varphi(x))\\varphi'(x)dx=\\int f(u)du$ |\n| 第二换元 | 含根式、三角有理式 | 见下表代换 |\n| 分部积分 | 乘积型 | $\\int u\\,dv=uv-\\int v\\,du$，$u$ 的选取顺序：**反 → 对 → 幂 → 三 → 指**（排前者当 $u$） |\n\n| 被积式含 | 代换 |\n| --- | --- |\n| $\\sqrt{a^2-x^2}$ | $x=a\\sin t$ |\n| $\\sqrt{a^2+x^2}$ | $x=a\\tan t$ |\n| $\\sqrt{x^2-a^2}$ | $x=a\\sec t$ |\n| $\\sqrt[n]{ax+b}$ | $t=\\sqrt[n]{ax+b}$ |\n| $\\sqrt{\\dfrac{a+x}{a-x}}$ 或分式根式 | 直接令整体为 $t$ |\n| 分母次数高于分子 | 倒代换 $x=\\dfrac1t$ |\n| $\\sin x,\\cos x$ 有理式 | 半角 $t=\\tan\\frac x2$（万能代换：$\\sin x=\\frac{2t}{1+t^2},\\cos x=\\frac{1-t^2}{1+t^2},dx=\\frac{2dt}{1+t^2}$） |\n\n**有理函数积分**：假分式先做多项式除法 → 分母因式分解 → 拆成 $\\dfrac{A}{(x-a)^k}$、$\\dfrac{Bx+C}{(x^2+px+q)^k}$ 部分分式 → 逐项积分（配平方 + 递推）。"
+  },
+  {
+    "id": "mf-h2-3-4",
+    "category": "一元积分学",
+    "code": "3.4",
+    "title": "3.4 定积分的性质与计算",
+    "prompt": "默写/回顾「一元积分学」中 **3.4 定积分的性质与计算** 的核心公式、概念与用法要点",
+    "formula": "- 线性、区间可加、保号、估值：$m(b-a)\\le\\int_a^bf\\le M(b-a)$。\n- **对称区间**：$\\int_{-a}^{a}f=\\begin{cases}0,&f\\text{ 奇}\\\\[2pt]2\\int_0^af,&f\\text{ 偶}\\end{cases}$\n- **区间再现**：$\\int_0^af(x)dx=\\int_0^af(a-x)dx$（处理 $\\int_0^{\\pi}xf(\\sin x)dx$ 类题）\n- **周期**：$\\int_a^{a+T}f=\\int_0^Tf$；$\\int_0^{nT}f=n\\int_0^Tf$。\n- 牛顿-莱布尼茨：$\\int_a^bf(x)dx=F(b)-F(a)$。**换元必换限**，不用回代。\n- 偶倍奇零、$f(x)+f(a-x)$、$\\int_0^{\\pi}\\sin^n$ 等对称技巧优先于硬算。"
+  },
+  {
+    "id": "mf-h2-3-5",
+    "category": "一元积分学",
+    "code": "3.5",
+    "title": "3.5 华里士（点火）公式",
+    "prompt": "默写/回顾「一元积分学」中 **3.5 华里士（点火）公式** 的核心公式、概念与用法要点",
+    "formula": "$$\\int_0^{\\pi/2}\\sin^nx\\,dx=\\int_0^{\\pi/2}\\cos^nx\\,dx=\n\\begin{cases}\n\\dfrac{(n-1)!!}{n!!}, & n\\ \\text{为奇数}\\\\[8pt]\n\\dfrac{(n-1)!!}{n!!}\\cdot\\dfrac{\\pi}{2}, & n\\ \\text{为偶数}\n\\end{cases}$$\n\n衍生：$\\int_0^{\\pi}\\sin^n x\\,dx=2\\!\\int_0^{\\pi/2}$；$\\int_0^{2\\pi}\\sin^n x\\,dx=4\\!\\int_0^{\\pi/2}$（$n$ 偶）。"
+  },
+  {
+    "id": "mf-h2-3-6",
+    "category": "一元积分学",
+    "code": "3.6",
+    "title": "3.6 变限积分求导（数二高频）",
+    "prompt": "默写/回顾「一元积分学」中 **3.6 变限积分求导（数二高频）** 的核心公式、概念与用法要点",
+    "formula": "$$\\frac{d}{dx}\\int_{a}^{\\varphi(x)}f(t)\\,dt=f(\\varphi(x))\\,\\varphi'(x),\\qquad\n\\frac{d}{dx}\\int_{\\psi(x)}^{\\varphi(x)}f(t)\\,dt=f(\\varphi)\\varphi'-f(\\psi)\\psi'$$\n\n- 被积函数含 $x$（如 $\\int_0^xf(x-t)dt$）：先**换元把 $x$ 移出**被积函数，再求导。\n- 变限积分函数：连续 ⇒ 可导；$F(x)=\\int_a^xf(t)dt$ 是 $f$ 的一个原函数（**即使 $f$ 有跳跃间断也成立**，此点为选择题常考）。"
+  },
+  {
+    "id": "mf-h2-3-7",
+    "category": "一元积分学",
+    "code": "3.7",
+    "title": "3.7 反常积分（数二必考判别）",
+    "prompt": "默写/回顾「一元积分学」中 **3.7 反常积分（数二必考判别）** 的核心公式、概念与用法要点",
+    "formula": "| 类型 | 定义 | $p$ 积分判别 |\n| --- | --- | --- |\n| 无穷限 | $\\int_a^{\\infty}f=\\lim\\limits_{b\\to\\infty}\\int_a^bf$ | $\\int_1^\\infty\\dfrac{dx}{x^p}$：$p>1$ 收敛，$p\\le1$ 发散 |\n| 瑕积分（$x=a$ 为瑕点） | $\\int_a^bf=\\lim\\limits_{\\varepsilon\\to0^+}\\int_{a+\\varepsilon}^bf$ | $\\int_0^1\\dfrac{dx}{x^p}$：$p<1$ 收敛，$p\\ge1$ 发散 |\n\n- **比较判别法（极限形式）**：$f,g>0$，$\\lim\\dfrac{f}{g}=c$（$0<c<\\infty$）⇒ 同敛散；$c=0$ 时 $g$ 收敛 ⇒ $f$ 收敛。\n- 常见结论：$\\int_1^\\infty\\dfrac{dx}{x(\\ln x)^p}$ 在 $p>1$ 收敛；$\\int_0^{\\infty}e^{-x^2}dx=\\dfrac{\\sqrt\\pi}{2}$。\n- 计算：先求原函数再取极限；$\\infty-\\infty$ 型需合并后再判。"
+  },
+  {
+    "id": "mf-h2-3-8",
+    "category": "一元积分学",
+    "code": "3.8",
+    "title": "3.8 定积分的几何与物理应用（数二重点）",
+    "prompt": "默写/回顾「一元积分学」中 **3.8 定积分的几何与物理应用（数二重点）** 的核心公式、概念与用法要点",
+    "formula": "| 量 | 公式 |\n| --- | --- |\n| 直角坐标面积 | $A=\\int_a^b\\vert f(x)-g(x)\\vert dx$ |\n| 极坐标面积 | $A=\\dfrac12\\int_\\alpha^\\beta r^2(\\theta)\\,d\\theta$ |\n| 旋转体体积（绕 $x$ 轴，$y=f(x)$） | $V=\\pi\\int_a^by^2dx$ |\n| 两曲线间绕 $x$ 轴 | $V=\\pi\\int_a^b(y_2^2-y_1^2)dx$ |\n| 绕 $y$ 轴（柱壳法） | $V=2\\pi\\int_a^b x\\,\\vert f(x)\\vert \\,dx$ |\n| 绕 $y$ 轴（圆盘法） | $V=\\pi\\int_c^d x^2dy$（把 $x=g(y)$ 视作函数） |\n| 平行截面面积已知 | $V=\\int_a^bA(x)dx$ |\n| 弧长（直角） | $s=\\int_a^b\\sqrt{1+y'^2}\\,dx$ |\n| 弧长（参数） | $s=\\int_{t_1}^{t_2}\\sqrt{x'^2+y'^2}\\,dt$ |\n| 弧长（极坐标） | $s=\\int_\\alpha^\\beta\\sqrt{r^2+r'^2}\\,d\\theta$ |\n| 旋转体侧面积（绕 $x$ 轴） | $S=2\\pi\\int_a^b\\vert y\\vert \\sqrt{1+y'^2}\\,dx$ |\n| 变力做功 | $W=\\int_a^bF(x)dx$ |\n| 液体侧压力 | $P=\\rho g\\int_a^bh(x)\\,w(x)\\,dx$ |\n| 质心/形心（平面薄片） | $\\bar x=\\dfrac{\\int x\\,dA}{\\int dA},\\ \\bar y=\\dfrac{\\int y\\,dA}{\\int dA}$ |\n| 转动惯量（备用） | $I=\\int r^2\\,dm$ |\n\n**常见曲线**（极坐标面积常考）：\n\n| 曲线 | 方程 | 面积/弧长备注 |\n| --- | --- | --- |\n| 心形线 | $r=a(1+\\cos\\theta)$ | $A=\\dfrac32\\pi a^2$，$s=8a$ |\n| 双纽线 | $r^2=a^2\\cos2\\theta$ | $A=a^2$ |\n| 三叶玫瑰 | $r=a\\cos3\\theta$ | $A=\\dfrac{\\pi a^2}{4}$ |\n| 星形线 | $x=a\\cos^3t,\\ y=a\\sin^3t$ | $A=\\dfrac38\\pi a^2$，$s=6a$ |\n| 摆线 | $x=a(t-\\sin t),\\ y=a(1-\\cos t)$ | 一拱 $A=3\\pi a^2$，$s=8a$ |"
+  },
+  {
+    "id": "mf-h2-3-9",
+    "category": "一元积分学",
+    "code": "3.9",
+    "title": "3.9 积分不等式与积分中值",
+    "prompt": "默写/回顾「一元积分学」中 **3.9 积分不等式与积分中值** 的核心公式、概念与用法要点",
+    "formula": "- 积分中值：$\\exists\\xi\\in[a,b]$，$\\int_a^bf=f(\\xi)(b-a)$。\n- 柯西-施瓦茨：$\\left(\\int_a^bfg\\right)^2\\le\\int_a^bf^2\\cdot\\int_a^bg^2$。\n- 估值：$m\\le f\\le M$ ⇒ $m(b-a)\\le\\int_a^bf\\le M(b-a)$。\n- 见\"$\\int f$ 与 $f$ 的关系\"题：构造 $F(x)=\\int_a^xf(t)dt$ 用中值/单调性。"
+  },
+  {
+    "id": "mf-h2-4-1",
+    "category": "多元微分学",
+    "code": "4.1",
+    "title": "4.1 概念关系（选择题必考）",
+    "prompt": "默写/回顾「多元微分学」中 **4.1 概念关系（选择题必考）** 的核心公式、概念与用法要点",
+    "formula": "$$\\text{可微}\\ \\Rightarrow\\ \\text{偏导存在};\\qquad \\text{可微}\\ \\Rightarrow\\ \\text{连续}\\ \\Rightarrow\\ \\text{极限存在}$$\n\n- 偏导存在 ⇏ 连续 ⇏ 可微；**偏导连续 ⇒ 可微**。\n- 判定可微：$\\lim\\limits_{(\\Delta x,\\Delta y)\\to(0,0)}\\dfrac{\\Delta z-f_x\\Delta x-f_y\\Delta y}{\\sqrt{\\Delta x^2+\\Delta y^2}}=0$。"
+  },
+  {
+    "id": "mf-h2-4-2",
+    "category": "多元微分学",
+    "code": "4.2",
+    "title": "4.2 偏导与全微分",
+    "prompt": "默写/回顾「多元微分学」中 **4.2 偏导与全微分** 的核心公式、概念与用法要点",
+    "formula": "$$dz=f_x\\,dx+f_y\\,dy,\\qquad f_{xy}=f_{yx}\\ (\\text{二阶混合偏导连续时})$$\n\n| 类型 | 公式 |\n| --- | --- |\n| 全导数（$z=f(u,v),u=u(t),v=v(t)$） | $\\dfrac{dz}{dt}=f_u u'+f_v v'$ |\n| 链式（$z=f(u,v),u=u(x,y)$） | $z_x=f_u u_x+f_v v_x$，$z_y=f_u u_y+f_v v_y$ |\n| 隐函数 $F(x,y)=0$ | $\\dfrac{dy}{dx}=-\\dfrac{F_x}{F_y}$ |\n| 隐函数 $F(x,y,z)=0$ | $z_x=-\\dfrac{F_x}{F_z}$，$z_y=-\\dfrac{F_y}{F_z}$ |\n| 隐函数方程组（数二不考方程组情形，了解即可） | 雅可比行列式法 |"
+  },
+  {
+    "id": "mf-h2-4-3",
+    "category": "多元微分学",
+    "code": "4.3",
+    "title": "4.3 极值与最值",
+    "prompt": "默写/回顾「多元微分学」中 **4.3 极值与最值** 的核心公式、概念与用法要点",
+    "formula": "- 无条件极值：驻点（$f_x=f_y=0$）+ 不可导点；令 $A=f_{xx},B=f_{xy},C=f_{yy}$：\n  - $AC-B^2>0$：$A<0$ 极大，$A>0$ 极小；\n  - $AC-B^2<0$：非极值点；\n  - $AC-B^2=0$：需另判（定义/配方）。\n- 条件极值：$L=f(x,y)+\\lambda\\varphi(x,y)$，解 $L_x=L_y=L_\\lambda=0$。\n- 闭区域最值：内部驻点 + 边界（化一元或拉格朗日）+ 角点，比较函数值。"
+  },
+  {
+    "id": "mf-h2-5-1",
+    "category": "二重积分",
+    "code": "5.1",
+    "title": "5.1 性质",
+    "prompt": "默写/回顾「二重积分」中 **5.1 性质** 的核心公式、概念与用法要点",
+    "formula": "- 线性、区域可加、保号、估值（$mS\\le\\iint f\\le MS$）、中值（$\\iint_Df=f(\\xi,\\eta)S$）。\n- $\\iint_D 1\\,d\\sigma=S_D$（面积）。"
+  },
+  {
+    "id": "mf-h2-5-2",
+    "category": "二重积分",
+    "code": "5.2",
+    "title": "5.2 直角坐标",
+    "prompt": "默写/回顾「二重积分」中 **5.2 直角坐标** 的核心公式、概念与用法要点",
+    "formula": "$$\\iint_D f\\,d\\sigma=\\int_a^b dx\\int_{y_1(x)}^{y_2(x)}f\\,dy\\quad(\\text{X 型})\\qquad\n=\\int_c^d dy\\int_{x_1(y)}^{x_2(y)}f\\,dx\\quad(\\text{Y 型})$$\n\n- **交换次序**：画区域图 → 重新写不等式；被积函数含 $e^{x^2},e^{-y^2},\\frac{\\sin x}{x},\\frac{1}{\\ln x}$ 等\"无初等原函数\"时几乎必须交换。\n- 拆分：区域被分割时按 $D_1+D_2$ 相加。"
+  },
+  {
+    "id": "mf-h2-5-3",
+    "category": "二重积分",
+    "code": "5.3",
+    "title": "5.3 极坐标",
+    "prompt": "默写/回顾「二重积分」中 **5.3 极坐标** 的核心公式、概念与用法要点",
+    "formula": "$$\\iint_Df\\,d\\sigma=\\iint_D f(r\\cos\\theta,r\\sin\\theta)\\,r\\,dr\\,d\\theta$$\n\n| 区域 | 表示 |\n| --- | --- |\n| 圆 $x^2+y^2\\le R^2$ | $0\\le\\theta\\le2\\pi,\\ 0\\le r\\le R$ |\n| 圆环 | $r_1\\le r\\le r_2$ |\n| 上半圆 / 扇形 | $\\theta$ 范围按图形取 |\n| 圆 $x^2+y^2\\le2ax$ | $-\\frac\\pi2\\le\\theta\\le\\frac\\pi2,\\ 0\\le r\\le2a\\cos\\theta$ |\n| 圆 $x^2+y^2\\le2ay$ | $0\\le\\theta\\le\\pi,\\ 0\\le r\\le2a\\sin\\theta$ |\n| 心形线内部 | $r\\le a(1+\\cos\\theta)$ |\n\n**先 $r$ 后 $\\theta$**：绝大多数极坐标题先对 $r$ 积分（内外边界是 $r$ 的显式函数时）。"
+  },
+  {
+    "id": "mf-h2-5-4",
+    "category": "二重积分",
+    "code": "5.4",
+    "title": "5.4 对称性化简（省一半计算量）",
+    "prompt": "默写/回顾「二重积分」中 **5.4 对称性化简（省一半计算量）** 的核心公式、概念与用法要点",
+    "formula": "| 条件 | 结论 |\n| --- | --- |\n| $D$ 关于 $y$ 轴对称，$f(-x,y)=-f(x,y)$ | 积分为 0 |\n| $D$ 关于 $y$ 轴对称，$f$ 关于 $x$ 偶 | $=2\\iint_{D_{x\\ge0}}f$ |\n| $D$ 关于 $x$ 轴对称 | 对 $y$ 的奇偶同理 |\n| $D$ 关于原点对称，$f(-x,-y)=-f(x,y)$ | 积分为 0 |\n| $D$ 关于 $y=x$ 对称 | $\\iint f(x,y)=\\iint f(y,x)$（轮换对称） |\n| $D$ 为圆/正方形等轮换对称域 | $\\iint x^2=\\iint y^2=\\frac12\\iint(x^2+y^2)$ |"
+  },
+  {
+    "id": "mf-h2-6-1",
+    "category": "常微分方程",
+    "code": "6.1",
+    "title": "6.1 基本概念",
+    "prompt": "默写/回顾「常微分方程」中 **6.1 基本概念** 的核心公式、概念与用法要点",
+    "formula": "- 阶 = 最高阶导数阶数；通解含独立任意常数个数 = 阶数；特解由初始条件确定。\n- 线性方程解的结构：齐次通解 + 非齐次特解 = 非齐次通解；非齐次两解之差是齐次解。"
+  },
+  {
+    "id": "mf-h2-6-2",
+    "category": "常微分方程",
+    "code": "6.2",
+    "title": "6.2 一阶方程解法表",
+    "prompt": "默写/回顾「常微分方程」中 **6.2 一阶方程解法表** 的核心公式、概念与用法要点",
+    "formula": "| 类型 | 标准形 | 解法 |\n| --- | --- | --- |\n| 可分离变量 | $y'=f(x)g(y)$ | $\\dfrac{dy}{g(y)}=f(x)dx$ 两边积分 |\n| 齐次 | $y'=\\varphi\\left(\\dfrac yx\\right)$ | 令 $u=\\dfrac yx$ ⇒ $y'=u+xu'$，化为可分离 |\n| 一阶线性 | $y'+P(x)y=Q(x)$ | $y=e^{-\\int Pdx}\\left(\\int Qe^{\\int Pdx}dx+C\\right)$ |\n| 伯努利（部分年份大纲属数一，了解） | $y'+Py=Qy^n$ | 令 $z=y^{1-n}$ ⇒ 化为一阶线性 |\n| 形如 $y'=f(ax+by+c)$ | — | 令 $u=ax+by+c$ |\n\n**一阶线性通解公式**（必须默写）：\n$$y=e^{-\\int P(x)dx}\\left[\\int Q(x)e^{\\int P(x)dx}dx+C\\right]$$"
+  },
+  {
+    "id": "mf-h2-6-3",
+    "category": "常微分方程",
+    "code": "6.3",
+    "title": "6.3 可降阶的高阶方程",
+    "prompt": "默写/回顾「常微分方程」中 **6.3 可降阶的高阶方程** 的核心公式、概念与用法要点",
+    "formula": "| 类型 | 处理 |\n| --- | --- |\n| $y''=f(x)$ | 连续积分两次 |\n| $y''=f(x,y')$（缺 $y$） | 令 $p=y'$ ⇒ $p'=f(x,p)$ |\n| $y''=f(y,y')$（缺 $x$） | 令 $p=y'$，$y''=p\\dfrac{dp}{dy}$ ⇒ $p\\dfrac{dp}{dy}=f(y,p)$ |"
+  },
+  {
+    "id": "mf-h2-6-4",
+    "category": "常微分方程",
+    "code": "6.4",
+    "title": "6.4 二阶常系数线性方程",
+    "prompt": "默写/回顾「常微分方程」中 **6.4 二阶常系数线性方程** 的核心公式、概念与用法要点",
+    "formula": "**齐次** $y''+py'+qy=0$，特征方程 $r^2+pr+q=0$：\n\n| 特征根 | 通解 |\n| --- | --- |\n| 两个不等实根 $r_1\\ne r_2$ | $y=C_1e^{r_1x}+C_2e^{r_2x}$ |\n| 二重根 $r$ | $y=(C_1+C_2x)e^{rx}$ |\n| 共轭复根 $\\alpha\\pm\\beta i$ | $y=e^{\\alpha x}(C_1\\cos\\beta x+C_2\\sin\\beta x)$ |\n\n**非齐次** $y''+py'+qy=f(x)$ 的特解设法：\n\n| 右端 $f(x)$ | 特解形式 | $k$ 的取法 |\n| --- | --- | --- |\n| $P_m(x)e^{\\lambda x}$ | $y^*=x^kQ_m(x)e^{\\lambda x}$ | $\\lambda$ 不是特征根 $k=0$；是单根 $k=1$；是重根 $k=2$ |\n| $e^{\\alpha x}[P_l(x)\\cos\\beta x+P_n(x)\\sin\\beta x]$ | $y^*=x^ke^{\\alpha x}[R_m(x)\\cos\\beta x+S_m(x)\\sin\\beta x]$，$m=\\max(l,n)$ | $\\alpha\\pm\\beta i$ 不是特征根 $k=0$，是 $k=1$ |\n\n**叠加原理**：右端为 $f_1+f_2$ 时，分别求特解再相加。"
+  },
+  {
+    "id": "mf-h2-6-5",
+    "category": "常微分方程",
+    "code": "6.5",
+    "title": "6.5 应用题建模",
+    "prompt": "默写/回顾「常微分方程」中 **6.5 应用题建模** 的核心公式、概念与用法要点",
+    "formula": "- 变化率类：$\\dfrac{dN}{dt}=kN$、冷却定律 $\\dfrac{dT}{dt}=-k(T-T_0)$、混合问题用\"流入−流出\"。\n- 几何类：切线/法线与坐标轴围成面积、弧长与曲线方程互求（列含 $y,y'$ 的方程）。\n- 物理类：牛顿第二定律 $m\\dfrac{d^2x}{dt^2}=F$（含阻力 $\\propto v$）。"
+  },
+  {
+    "id": "mf-h2-7-1",
+    "category": "线性代数",
+    "code": "7.1",
+    "title": "7.1 行列式",
+    "prompt": "默写/回顾「线性代数」中 **7.1 行列式** 的核心公式、概念与用法要点",
+    "formula": "| 公式/性质 | 内容 |\n| --- | --- |\n| 二阶 | $\\begin{vmatrix}a&b\\\\c&d\\end{vmatrix}=ad-bc$ |\n| 上/下三角、对角 | 等于主对角线之积 |\n| 转置 | $\\vert A^T\\vert =\\vert A\\vert $ |\n| 数乘 | $\\vert kA\\vert =k^n\\vert A\\vert $ |\n| 乘积 | $\\vert AB\\vert =\\vert A\\vert \\vert B\\vert $ |\n| 逆/伴随 | $\\vert A^{-1}\\vert =\\dfrac{1}{\\vert A\\vert }$，$\\vert A^*\\vert =\\vert A\\vert ^{n-1}$ |\n| 两行互换 | 变号；某行乘 $k$ ⇒ 行列式乘 $k$；某行加另一行 $k$ 倍 ⇒ 不变 |\n| 两行成比例/有一行全零 | 行列式为 0 |\n| 展开定理 | $\\vert A\\vert =\\sum_j a_{ij}A_{ij}$（$A_{ij}$ 为代数余子式） |\n| 范德蒙德 | $\\begin{vmatrix}1&1&\\cdots&1\\\\x_1&x_2&\\cdots&x_n\\\\ \\vdots&&&\\vdots\\\\ x_1^{n-1}&x_2^{n-1}&\\cdots&x_n^{n-1}\\end{vmatrix}=\\prod_{1\\le i<j\\le n}(x_j-x_i)$ |\n| 分块对角 | $\\begin{vmatrix}A&0\\\\0&B\\end{vmatrix}=\\vert A\\vert \\vert B\\vert $；$\\begin{vmatrix}0&A\\\\B&0\\end{vmatrix}=(-1)^{mn}\\vert A\\vert \\vert B\\vert $ |\n\n**常用算法**：化三角（消元）、按行/列展开、加边法、递推法（三对角、$a-b$ 型）、特征值法（$|A|=\\prod\\lambda_i$）。"
+  },
+  {
+    "id": "mf-h2-7-2",
+    "category": "线性代数",
+    "code": "7.2",
+    "title": "7.2 矩阵",
+    "prompt": "默写/回顾「线性代数」中 **7.2 矩阵** 的核心公式、概念与用法要点",
+    "formula": "| 主题 | 公式/结论 |\n| --- | --- |\n| 运算律 | $(AB)C=A(BC)$；$A(B+C)=AB+AC$；$AB\\ne BA$ 一般成立；$(AB)^T=B^TA^T$ |\n| 幂 | $A^k$：秩 1 矩阵用 $A=\\alpha\\beta^T$ ⇒ $A^k=(\\beta^T\\alpha)^{k-1}A$；可对角化时 $A^k=P\\Lambda^kP^{-1}$ |\n| 逆 | $A^{-1}=\\dfrac{1}{\\vert A\\vert }A^*$；$(AB)^{-1}=B^{-1}A^{-1}$；$(A^T)^{-1}=(A^{-1})^T$；$(kA)^{-1}=\\frac1kA^{-1}$ |\n| 伴随 | $AA^*=A^*A=\\vert A\\vert E$；$A^*=\\vert A\\vert A^{-1}$；$(A^*)^*= \\vert A\\vert ^{n-2}A$；$(AB)^*=B^*A^*$ |\n| 可逆等价 | $A$ 可逆 $\\iff\\vert A\\vert \\ne0\\iff r(A)=n\\iff Ax=0$ 只有零解 $\\iff$ 特征值均非 0 |\n| 秩 | $r(A)=r(A^T)$；$r(AB)\\le\\min\\{r(A),r(B)\\}$；$r(A+B)\\le r(A)+r(B)$；$r(AB)\\ge r(A)+r(B)-n$（$A$ 为 $m\\times n$） |\n| 伴随的秩 | $r(A)=n\\Rightarrow r(A^*)=n$；$r(A)=n-1\\Rightarrow r(A^*)=1$；$r(A)<n-1\\Rightarrow r(A^*)=0$ |\n| 分块求逆 | $\\begin{pmatrix}A&0\\\\0&B\\end{pmatrix}^{-1}=\\begin{pmatrix}A^{-1}&0\\\\0&B^{-1}\\end{pmatrix}$；$\\begin{pmatrix}0&A\\\\B&0\\end{pmatrix}^{-1}=\\begin{pmatrix}0&B^{-1}\\\\A^{-1}&0\\end{pmatrix}$ |\n| 初等变换 | 左乘初等矩阵 = 行变换；右乘 = 列变换；初等矩阵均可逆 |\n| 幂等/对合 | $A^2=A$ ⇒ 特征值 0/1；$A^2=E$ ⇒ 特征值 $\\pm1$ |"
+  },
+  {
+    "id": "mf-h2-7-3",
+    "category": "线性代数",
+    "code": "7.3",
+    "title": "7.3 向量组的线性相关性",
+    "prompt": "默写/回顾「线性代数」中 **7.3 向量组的线性相关性** 的核心公式、概念与用法要点",
+    "formula": "- 线性组合：$\\beta=k_1\\alpha_1+\\cdots+k_s\\alpha_s$。\n- 线性相关：存在**不全为零**的 $k_i$ 使 $\\sum k_i\\alpha_i=0$；否则无关。\n- 判定：\n  - $n$ 个 $n$ 维向量相关 $\\iff$ 行列式 $=0\\iff r<n$；\n  - 向量个数 $s>n$（维数）⇒ 必相关；\n  - 秩 $r(\\alpha_1,\\dots,\\alpha_s)=s$ ⇒ 无关；$<s$ ⇒ 相关；\n  - 部分相关 ⇒ 整体相关；整体无关 ⇒ 部分无关。\n- **极大无关组**：秩 = 极大无关组所含向量个数；其余向量可由其唯一线性表示。\n- **等价向量组**：可互相线性表示 ⇒ 秩相等。\n- **施密特正交化**：$\\beta_1=\\alpha_1$，$\\beta_2=\\alpha_2-\\dfrac{(\\alpha_2,\\beta_1)}{(\\beta_1,\\beta_1)}\\beta_1$，$\\beta_3=\\alpha_3-\\dfrac{(\\alpha_3,\\beta_1)}{(\\beta_1,\\beta_1)}\\beta_1-\\dfrac{(\\alpha_3,\\beta_2)}{(\\beta_2,\\beta_2)}\\beta_2$，再单位化 $\\gamma_i=\\dfrac{\\beta_i}{\\|\\beta_i\\|}$。\n- 内积：$(\\alpha,\\beta)=\\alpha^T\\beta$；正交 $\\iff(\\alpha,\\beta)=0$；正交矩阵 $A^TA=E$ ⇒ $A^{-1}=A^T$，$|A|=\\pm1$。"
+  },
+  {
+    "id": "mf-h2-7-4",
+    "category": "线性代数",
+    "code": "7.4",
+    "title": "7.4 线性方程组",
+    "prompt": "默写/回顾「线性代数」中 **7.4 线性方程组** 的核心公式、概念与用法要点",
+    "formula": "**齐次** $Ax=0$（$A$ 为 $m\\times n$）：\n\n| 条件 | 结论 |\n| --- | --- |\n| $r(A)=n$ | 只有零解 |\n| $r(A)=r<n$ | 有非零解，基础解系含 $n-r$ 个向量，通解 $k_1\\xi_1+\\cdots+k_{n-r}\\xi_{n-r}$ |\n\n**非齐次** $Ax=b$：\n\n| 条件 | 结论 |\n| --- | --- |\n| $r(A)\\ne r(A\\vert b)$ | 无解 |\n| $r(A)=r(A\\vert b)=n$ | 唯一解 |\n| $r(A)=r(A\\vert b)=r<n$ | 无穷多解，通解 = 特解 + 齐次通解 |\n\n- 解的性质：两解之差是齐次解；齐次解 + 特解仍是非齐次解；$A\\eta=b$ 的解的线性组合 $\\sum k_i\\eta_i$ 是 $b\\sum k_i$ 的解。\n- **求解流程**：写出增广矩阵 → 初等行变换化行阶梯/行最简 → 定 $r$ 与自由未知量 → 回代写通解。\n- 同解：$Ax=0$ 与 $Bx=0$ 同解 $\\iff r(A)=r(B)=r\\binom{A}{B}$。"
+  },
+  {
+    "id": "mf-h2-7-5",
+    "category": "线性代数",
+    "code": "7.5",
+    "title": "7.5 特征值与特征向量",
+    "prompt": "默写/回顾「线性代数」中 **7.5 特征值与特征向量** 的核心公式、概念与用法要点",
+    "formula": "- 定义：$A\\alpha=\\lambda\\alpha$（$\\alpha\\ne0$）；特征方程 $|A-\\lambda E|=0$。\n- 性质：\n  - $\\sum\\lambda_i=\\operatorname{tr}(A)$，$\\prod\\lambda_i=|A|$；\n  - 属于**不同**特征值的特征向量线性无关；\n  - $k$ 重特征值对应的线性无关特征向量个数（几何重数）$\\le k$；\n  - $A\\alpha=\\lambda\\alpha$ ⇒ $A^k\\alpha=\\lambda^k\\alpha$，$A^{-1}\\alpha=\\frac1\\lambda\\alpha$，$A^*\\alpha=\\frac{|A|}{\\lambda}\\alpha$，$f(A)\\alpha=f(\\lambda)\\alpha$。\n- **相似**：$P^{-1}AP=B$ ⇒ 特征值相同、$|A|=|B|$、$\\operatorname{tr}$ 相同、$r$ 相同、特征多项式相同。\n- **可对角化充要条件**：有 $n$ 个线性无关的特征向量 $\\iff$ 每个特征值的几何重数 = 代数重数。\n  - 充分条件：$n$ 个互异特征值；或实对称矩阵必然可（正交）对角化。\n- **实对称矩阵**：特征值全为实数；不同特征值的特征向量相互正交；存在正交矩阵 $Q$ 使 $Q^TAQ=\\operatorname{diag}(\\lambda_1,\\dots,\\lambda_n)$。\n  步骤：求特征值 → 求特征向量 → 同一特征值内部施密特正交化 → 单位化拼成 $Q$。"
+  },
+  {
+    "id": "mf-h2-7-6",
+    "category": "线性代数",
+    "code": "7.6",
+    "title": "7.6 二次型",
+    "prompt": "默写/回顾「线性代数」中 **7.6 二次型** 的核心公式、概念与用法要点",
+    "formula": "- $f(x_1,\\dots,x_n)=x^TAx$，$A$ 对称（$A^T=A$），$r(f)=r(A)$。\n- **合同**：存在可逆 $C$ 使 $C^TAC=B$ ⇒ $A$ 与 $B$ 合同（合同 ⇒ 秩相同、正负惯性指数相同；不要求特征值相同）。\n- **化标准形两法**：\n  - 配方法（可逆线性变换 $x=Cy$）；\n  - 正交变换法 $x=Qy$ ⇒ $f=\\lambda_1y_1^2+\\cdots+\\lambda_ny_n^2$（保持几何形状，系数即特征值）。\n- **惯性定理**：标准形中正、负项个数（正/负惯性指数）由 $A$ 唯一确定。\n- **正定判定**（下列等价）：\n  - 特征值全 $>0$；\n  - 顺序主子式全 $>0$；\n  - 正惯性指数 $=n$；\n  - 存在可逆 $C$ 使 $A=C^TC$；\n  - 与 $E$ 合同。\n- 负定：$-A$ 正定（奇数阶顺序主子式全 $<0$，偶数阶全 $>0$）。"
+  },
+  {
+    "id": "mf-h2-8-1",
+    "category": "结论与易错",
+    "code": "8.1",
+    "title": "8.1 必记不等式",
+    "prompt": "默写/回顾「结论与易错」中 **8.1 必记不等式** 的核心公式、概念与用法要点",
+    "formula": "| 不等式 | 条件 |\n| --- | --- |\n| $e^x\\ge1+x$（$\\ge1+x+\\frac{x^2}{2}$ 当 $x\\ge0$） | 全体实数 |\n| $\\ln(1+x)\\le x$，$\\ln x\\le x-1$ | $x>-1$ / $x>0$ |\n| $\\dfrac{x}{1+x}\\le\\ln(1+x)\\le x$ | $x>-1$ |\n| $\\sin x<x<\\tan x$ | $0<x<\\dfrac\\pi2$ |\n| $1-\\dfrac{x^2}{2}\\le\\cos x\\le1$ | 全体 |\n| $\\left(1+\\dfrac1n\\right)^n<e<\\left(1+\\dfrac1n\\right)^{n+1}$ | $n\\ge1$ |\n| 均值不等式 $\\dfrac{n}{\\sum\\frac1{a_i}}\\le\\sqrt[n]{\\prod a_i}\\le\\dfrac{\\sum a_i}{n}\\le\\sqrt{\\dfrac{\\sum a_i^2}{n}}$ | $a_i>0$ |\n| 柯西-施瓦茨 $\\left(\\sum a_ib_i\\right)^2\\le\\sum a_i^2\\sum b_i^2$ | — |\n| $\\left\\vert \\int_a^bfg\\right\\vert \\le\\sqrt{\\int f^2\\int g^2}$ | — |\n| $\\dfrac{2}{\\pi}x\\le\\sin x\\le x$ | $0\\le x\\le\\dfrac\\pi2$ |"
+  },
+  {
+    "id": "mf-h2-8-2",
+    "category": "结论与易错",
+    "code": "8.2",
+    "title": "8.2 三角与代数常用公式",
+    "prompt": "默写/回顾「结论与易错」中 **8.2 三角与代数常用公式** 的核心公式、概念与用法要点",
+    "formula": "| 类别 | 公式 |\n| --- | --- |\n| 平方关系 | $\\sin^2+\\cos^2=1$，$1+\\tan^2=\\sec^2$，$1+\\cot^2=\\csc^2$ |\n| 倍角 | $\\sin2x=2\\sin x\\cos x$，$\\cos2x=2\\cos^2x-1=1-2\\sin^2x$ |\n| 半角 | $\\sin^2\\dfrac x2=\\dfrac{1-\\cos x}{2}$，$\\cos^2\\dfrac x2=\\dfrac{1+\\cos x}{2}$ |\n| 和差化积 | $\\sin A\\pm\\sin B=2\\sin\\dfrac{A\\pm B}{2}\\cos\\dfrac{A\\mp B}{2}$；$\\cos A+\\cos B=2\\cos\\dfrac{A+B}{2}\\cos\\dfrac{A-B}{2}$ |\n| 积化和差 | $\\sin A\\cos B=\\frac12[\\sin(A+B)+\\sin(A-B)]$ |\n| 辅助角 | $a\\sin x+b\\cos x=\\sqrt{a^2+b^2}\\sin(x+\\varphi)$ |\n| 降幂 | $\\sin x\\cos x=\\frac12\\sin2x$；$\\sin^2x=\\frac{1-\\cos2x}{2}$ |\n| 对数 | $\\log_ab=\\dfrac{\\ln b}{\\ln a}$，$a^{\\log_a b}=b$ |\n| 因式 | $a^3\\pm b^3=(a\\pm b)(a^2\\mp ab+b^2)$；$a^n-b^n=(a-b)(a^{n-1}+\\cdots+b^{n-1})$ |"
+  },
+  {
+    "id": "mf-h2-8-3",
+    "category": "结论与易错",
+    "code": "8.3",
+    "title": "8.3 易错清单（考前扫一遍）",
+    "prompt": "默写/回顾「结论与易错」中 **8.3 易错清单（考前扫一遍）** 的核心公式、概念与用法要点",
+    "formula": "1. 等价无穷小**只能在乘除因子**里替换；加减法需先通分/泰勒。\n2. 洛必达只对 $\\frac00,\\frac\\infty\\infty$；用前必须验证条件，且**不能与等价无穷小混用致错**。\n3. 分段点、$|x|$、$\\max/\\min$、$e^{1/x}$、$\\arctan\\frac1x$ 处必须看**左右极限/左右导数**。\n4. 变限积分被积函数含 $x$ 时，**先换元再求导**。\n5. 定积分换元**必须换积分限**；反常积分换元后还要重新判敛散。\n6. 旋转体体积绕 $y$ 轴：柱壳法 $2\\pi\\int x f dx$ 与圆盘法 $\\pi\\int x^2dy$ 别混。\n7. 侧面积公式必须带 $\\sqrt{1+y'^2}$（不是 $\\sqrt{1+y'^2}$ 外的 $y'$）。\n8. 二重积分交换次序先画图；极坐标别忘了 $r$。\n9. 多元：偏导存在 ≠ 连续 ≠ 可微；$AC-B^2=0$ 时判别法失效。\n10. 隐函数求导注意 $F_y\\ne0$ 的前提。\n11. 微分方程：一阶线性公式里 $\\int Pdx$ 前负号、$\\int Qe^{\\int P}$ 里的正号方向别写反；特解的 $x^k$ 中 $k$ 由**是否特征根及其重数**决定。\n12. 行列式：$|kA|=k^n|A|$（不是 $k|A|$）；$|A+B|\\ne|A|+|B|$。\n13. $r(AB)\\ne r(A)r(B)$；$A$ 可逆时 $r(AB)=r(B)$（乘可逆矩阵秩不变）。\n14. $Ax=b$ 有解 $\\iff r(A)=r(A|b)$，不是 $r(A)=n$。\n15. 特征向量不能是零向量；不同特征值的特征向量正交只对**实对称**矩阵保证。\n16. 相似 ⇒ 合同？不成立（相似要求特征值同；合同只要求惯性指数同）；实对称下相似与合同可同时由正交变换实现。\n17. 正定判定优先用**顺序主子式**，注意是\"顺序\"（左上角 $1,2,\\dots,n$ 阶）。\n18. 证明题写清\"由 … 定理，存在 $\\xi\\in(a,b)$\"，条件（连续、可导、$f(a)=f(b)$）必须逐条核对。\n19. 泰勒展开的阶数由**分母最高阶**决定，宁多不少。\n20. 求极限后要检查是否\"极限存在\"型结论（如 $f$ 在 $x_0$ 是否连续）。\n\n---\n\n> **资料来源与交叉核对**：[考研数学二考试范围全解析（新东方在线）](https://m.koolearn.com/kaoyan/20260311/1925260.html)、[数二之域：考查内容与知识框架](https://m.koolearn.com/kaoyan/20260722/1954099.html)、[考研数学核心干货·必背公式一页通](https://mtoutiao.xdf.cn/kaoyan/202604/15147056.html)、[2027 高数必背公式速记清单](https://m.koolearn.com/kaoyan/20260903/1971423.html)、[考研数学一/二/三范围区别（含数二考与不考明细）](https://www.chsi.com.cn/kyzx/math/201405/20140515/953907688.html)、[数学二大纲·一元函数微分学（曲率/弧微分条目）](https://yz.chsi.com.cn/kyzx/math/201209/20120918/343664503-2.html)。\n>\n> 公式均按通用高数/线代教材口径整理；**以你当年官方大纲为最终依据**。"
+  }
+]
