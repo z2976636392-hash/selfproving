@@ -140,6 +140,13 @@ export interface AiConfig {
   includeProgressContext: boolean;
 }
 
+export interface OtaConfig {
+  manifestUrl: string;
+  autoCheck: boolean;
+  useChinaMirror: boolean;
+  mirrorPrefix: string;
+}
+
 export interface AppSettings {
   id: 'main';
   targetSchool: string;
@@ -149,6 +156,7 @@ export interface AppSettings {
   pomodoroMinutes: number;
   motto: string;
   aiConfig: AiConfig;
+  otaConfig?: OtaConfig;
 }
 
 export type VocabBookId = 'core' | 'basic' | 'simple' | 'extra';

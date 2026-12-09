@@ -1,3 +1,4 @@
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import type {
   AiConfig,
   AiPersonaId,
@@ -117,6 +118,15 @@ export function buildExplainSystemPrompt(params: {
 ${modeRule}`;
 }
 
+function hasOnlyOrigin(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    return parsed.pathname === '' || parsed.pathname === '/';
+  } catch {
+    return false;
+  }
+}
+
 export function normalizeChatCompletionsUrl(baseUrl: string): string {
   const trimmed = baseUrl.trim().replace(/\/+$/, '');
   if (!trimmed) return '';
@@ -124,8 +134,8 @@ export function normalizeChatCompletionsUrl(baseUrl: string): string {
   if (trimmed.endsWith('/models')) {
     return trimmed.replace(/\/models$/, '/chat/completions');
   }
-  if (trimmed.endsWith('/v1') || /\/v\d+$/.test(trimmed)) {
-    return `${trimmed}/chat/completions`;
+  if (hasOnlyOrigin(trimmed)) {
+    return `${trimmed}/v1/chat/completions`;
   }
   return `${trimmed}/chat/completions`;
 }
@@ -137,7 +147,40 @@ export function normalizeModelsUrl(baseUrl: string): string {
   if (trimmed.endsWith('/chat/completions')) {
     return trimmed.replace(/\/chat\/completions$/, '/models');
   }
+  if (hasOnlyOrigin(trimmed)) {
+    return `${trimmed}/v1/models`;
+  }
   return `${trimmed}/models`;
+}
+
+function extractModelIdsFromPayload(json: unknown): string[] {
+  const obj = json as { data?: unknown; models?: unknown } | null;
+  const rawList: unknown[] = Array.isArray(obj?.data)
+    ? obj.data
+    : Array.isArray(obj?.models)
+      ? obj.models
+      : Array.isArray(json)
+        ? json
+        : [];
+
+  const ids = new Set<string>();
+  for (const item of rawList) {
+    if (typeof item === 'string' && item.trim()) {
+      ids.add(item.trim());
+    } else if (item && typeof item === 'object') {
+      const entry = item as { id?: unknown; name?: unknown };
+      const rawId =
+        typeof entry.id === 'string'
+          ? entry.id
+          : typeof entry.name === 'string'
+            ? entry.name.replace(/^models\//, '')
+            : '';
+      if (rawId.trim()) {
+        ids.add(rawId.trim());
+      }
+    }
+  }
+  return Array.from(ids).sort((a, b) => a.localeCompare(b));
 }
 
 export async function fetchAvailableModels(
@@ -156,50 +199,47 @@ export async function fetchAvailableModels(
     headers.Authorization = `Bearer ${apiKey.trim()}`;
   }
 
-  let response: Response;
-  try {
-    response = await fetch(endpoint, { method: 'GET', headers });
-  } catch {
-    throw new Error(
-      '获取模型列表失败：请检查网络、接口地址，或确认该服务商允许跨域访问（也可手动输入模型 ID）',
-    );
-  }
+  let json: unknown;
 
-  if (!response.ok) {
-    const errText = await response.text().catch(() => '');
-    throw new Error(
-      `拉取模型失败（HTTP ${response.status}）：${errText.slice(0, 160) || response.statusText}`,
-    );
-  }
-
-  const json = await response.json();
-  const rawList: unknown[] = Array.isArray(json?.data)
-    ? json.data
-    : Array.isArray(json?.models)
-      ? json.models
-      : Array.isArray(json)
-        ? json
-        : [];
-
-  const ids = new Set<string>();
-  for (const item of rawList) {
-    if (typeof item === 'string' && item.trim()) {
-      ids.add(item.trim());
-    } else if (item && typeof item === 'object') {
-      const obj = item as { id?: unknown; name?: unknown };
-      const rawId =
-        typeof obj.id === 'string'
-          ? obj.id
-          : typeof obj.name === 'string'
-            ? obj.name.replace(/^models\//, '')
-            : '';
-      if (rawId.trim()) {
-        ids.add(rawId.trim());
+  if (Capacitor.isNativePlatform()) {
+    try {
+      const res = await CapacitorHttp.get({ url: endpoint, headers });
+      if (res.status < 200 || res.status >= 300) {
+        const msg =
+          typeof res.data === 'string'
+            ? res.data.slice(0, 160)
+            : JSON.stringify(res.data ?? '').slice(0, 160);
+        throw new Error(`拉取模型失败（HTTP ${res.status}）：${msg}`);
       }
+      json = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+    } catch (err) {
+      if (err instanceof Error && err.message.startsWith('拉取模型失败')) {
+        throw err;
+      }
+      throw new Error(
+        `获取模型列表失败：${(err as Error)?.message || '请检查网络与接口地址（也可手动输入模型 ID）'}`,
+      );
     }
+  } else {
+    let response: Response;
+    try {
+      response = await fetch(endpoint, { method: 'GET', headers });
+    } catch {
+      throw new Error(
+        '获取模型列表失败：请检查网络、接口地址（如末尾是否需要 /v1），或确认该服务商允许跨域访问',
+      );
+    }
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      throw new Error(
+        `拉取模型失败（HTTP ${response.status}）：${errText.slice(0, 160) || response.statusText}`,
+      );
+    }
+    json = await response.json();
   }
 
-  const result = Array.from(ids).sort((a, b) => a.localeCompare(b));
+  const result = extractModelIdsFromPayload(json);
   if (result.length === 0) {
     throw new Error('接口连接成功，但未返回可用模型列表，请手动填写模型 ID');
   }
@@ -405,6 +445,36 @@ export async function streamChatCompletion(params: {
     if ((err as Error)?.name === 'AbortError') {
       throw err;
     }
+    // Native Android fallback: bypass WebView CORS via CapacitorHttp
+    if (Capacitor.isNativePlatform()) {
+      const nativeRes = await CapacitorHttp.post({
+        url: endpoint,
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${params.config.apiKey.trim()}`,
+        },
+        data: {
+          model: params.config.model.trim(),
+          messages,
+          temperature: params.config.temperature,
+          stream: false,
+        },
+      });
+      if (nativeRes.status < 200 || nativeRes.status >= 300) {
+        const msg =
+          typeof nativeRes.data === 'string'
+            ? nativeRes.data.slice(0, 200)
+            : JSON.stringify(nativeRes.data ?? '').slice(0, 200);
+        throw new Error(`接口返回错误（HTTP ${nativeRes.status}）：${msg}`);
+      }
+      const parsed =
+        typeof nativeRes.data === 'string' ? JSON.parse(nativeRes.data) : nativeRes.data;
+      const fullText = parsed?.choices?.[0]?.message?.content ?? '';
+      if (fullText) {
+        params.onDelta(fullText, fullText);
+      }
+      return fullText;
+    }
     throw new Error(
       '请求接口失败：请检查网络连接、Base URL 拼写，或确认该接口在当前环境下允许跨域访问（CORS）。',
     );
@@ -454,18 +524,39 @@ export async function testAiConnection(config: AiConfig): Promise<string> {
     throw new Error(validationError);
   }
   const endpoint = normalizeChatCompletionsUrl(config.baseUrl);
+  const headers = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${config.apiKey.trim()}`,
+  };
+  const bodyObj = {
+    model: config.model.trim(),
+    messages: [{ role: 'user', content: '请只回复：连接成功' }],
+    max_tokens: 20,
+    stream: false,
+  };
+
+  if (Capacitor.isNativePlatform()) {
+    const res = await CapacitorHttp.post({
+      url: endpoint,
+      headers,
+      data: bodyObj,
+    });
+    if (res.status < 200 || res.status >= 300) {
+      const msg =
+        typeof res.data === 'string'
+          ? res.data.slice(0, 180)
+          : JSON.stringify(res.data ?? '').slice(0, 180);
+      throw new Error(`HTTP ${res.status}：${msg}`);
+    }
+    const json = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+    const reply = json?.choices?.[0]?.message?.content?.trim();
+    return reply || '连接成功';
+  }
+
   const response = await fetch(endpoint, {
     method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${config.apiKey.trim()}`,
-    },
-    body: JSON.stringify({
-      model: config.model.trim(),
-      messages: [{ role: 'user', content: '请只回复：连接成功' }],
-      max_tokens: 20,
-      stream: false,
-    }),
+    headers,
+    body: JSON.stringify(bodyObj),
   });
 
   if (!response.ok) {

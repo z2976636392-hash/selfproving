@@ -15,6 +15,20 @@ export function getTodayDateKey(date = new Date()): string {
   return `${y}-${m}-${d}`;
 }
 
+export const DEFAULT_OTA_MANIFEST_URL =
+  'https://github.com/z2976636392-hash/selfproving/releases/download/ota-latest/version.json';
+
+export const DEFAULT_OTA_MIRROR_PREFIX = 'https://gh-proxy.com/';
+
+export function createDefaultOtaConfig() {
+  return {
+    manifestUrl: DEFAULT_OTA_MANIFEST_URL,
+    autoCheck: true,
+    useChinaMirror: true,
+    mirrorPrefix: DEFAULT_OTA_MIRROR_PREFIX,
+  };
+}
+
 export function createDefaultSettings(): AppSettings {
   return {
     id: 'main',
@@ -31,6 +45,7 @@ export function createDefaultSettings(): AppSettings {
       temperature: 0.4,
       includeProgressContext: true,
     },
+    otaConfig: createDefaultOtaConfig(),
   };
 }
 

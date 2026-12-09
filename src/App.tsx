@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { ArrowDownToLine, Loader2, X } from 'lucide-react';
 import { db, ensureDatabaseReady } from './db/database';
-import { createDefaultSettings } from './db/seedData';
+import { createDefaultOtaConfig, createDefaultSettings } from './db/seedData';
 import { BottomNav, type TabKey } from './components/BottomNav';
 import { DashboardPage } from './pages/DashboardPage';
 import { SubjectsPage } from './pages/SubjectsPage';
@@ -10,7 +11,13 @@ import { AiExplainPage } from './pages/AiExplainPage';
 import { AiTutorPage } from './pages/AiTutorPage';
 import { SettingsPage } from './pages/SettingsPage';
 import type { AiDraftPayload } from './types/models';
-import { initNativeStatusBar } from './utils/nativeBridge';
+import { initNativeStatusBar, isNativePlatform } from './utils/nativeBridge';
+import {
+  checkOtaUpdate,
+  downloadAndApplyOtaUpdate,
+  notifyOtaAppReady,
+  type OtaCheckResult,
+} from './utils/otaUpdater';
 import { isDueForReview } from './utils/srs';
 
 export default function App() {
@@ -19,8 +26,13 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
   const [pendingAiDraft, setPendingAiDraft] = useState<AiDraftPayload | null>(null);
   const [focusAiSettings, setFocusAiSettings] = useState(false);
+  const [availableOta, setAvailableOta] = useState<OtaCheckResult | null>(null);
+  const [applyingOta, setApplyingOta] = useState(false);
+  const [otaBannerErr, setOtaBannerErr] = useState<string | null>(null);
+  const autoCheckedOtaRef = useRef(false);
 
   useEffect(() => {
+    void notifyOtaAppReady();
     void initNativeStatusBar();
     ensureDatabaseReady()
       .then(() => setReady(true))
@@ -54,6 +66,36 @@ export default function App() {
     return dueM + dueF;
   }, [mistakes, flashcards]);
 
+  // Silent OTA check once on native Android startup
+  useEffect(() => {
+    if (!ready || autoCheckedOtaRef.current || !isNativePlatform()) return;
+    const otaCfg = { ...createDefaultOtaConfig(), ...settings.otaConfig };
+    if (!otaCfg.autoCheck || !otaCfg.manifestUrl.trim()) return;
+    autoCheckedOtaRef.current = true;
+    void checkOtaUpdate(otaCfg)
+      .then((res) => {
+        if (res.hasUpdate) {
+          setAvailableOta(res);
+        }
+      })
+      .catch(() => {
+        // Silent failure when offline
+      });
+  }, [ready, settings.otaConfig]);
+
+  const handleApplyBannerOta = async () => {
+    if (!availableOta || applyingOta) return;
+    setApplyingOta(true);
+    setOtaBannerErr(null);
+    try {
+      const otaCfg = { ...createDefaultOtaConfig(), ...settings.otaConfig };
+      await downloadAndApplyOtaUpdate(availableOta, otaCfg);
+    } catch (err) {
+      setOtaBannerErr((err as Error)?.message || '下载更新失败');
+      setApplyingOta(false);
+    }
+  };
+
   const handleAskAi = (draft: AiDraftPayload) => {
     setPendingAiDraft(draft);
     setActiveTab('ai');
@@ -83,6 +125,49 @@ export default function App() {
     <div className="min-h-[100dvh] bg-slate-200/60">
       <div className="mx-auto min-h-[100dvh] w-full max-w-md bg-[#F5F7FA] shadow-xl safe-top">
         <main className="px-4 pt-3">
+          {availableOta && (
+            <div className="mb-3 rounded-2xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs text-[#0F4C81] shadow-2xs">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="font-bold">
+                    发现云端新版本 v{availableOta.remoteVersion}
+                  </div>
+                  {availableOta.manifest.notes && (
+                    <div className="mt-0.5 truncate text-[11px] text-slate-600">
+                      {availableOta.manifest.notes}
+                    </div>
+                  )}
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    disabled={applyingOta}
+                    onClick={() => void handleApplyBannerOta()}
+                    className="inline-flex items-center gap-1 rounded-xl bg-[#0F4C81] px-2.5 py-1.5 text-[11px] font-semibold text-white disabled:opacity-60"
+                  >
+                    {applyingOta ? (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    ) : (
+                      <ArrowDownToLine className="h-3 w-3" />
+                    )}
+                    {applyingOta ? '更新中...' : '立即热更'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setAvailableOta(null)}
+                    className="p-1 text-slate-400"
+                    aria-label="稍后更新"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+              {otaBannerErr && (
+                <div className="mt-1.5 text-[11px] text-rose-600">{otaBannerErr}</div>
+              )}
+            </div>
+          )}
+
           {activeTab === 'dashboard' && (
             <DashboardPage
               settings={settings}

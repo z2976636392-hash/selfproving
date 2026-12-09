@@ -13,6 +13,12 @@ const config: CapacitorConfig = {
       style: 'DARK',
       backgroundColor: '#0F4C81',
     },
+    CapacitorUpdater: {
+      autoUpdate: false,
+      statsUrl: '',
+      appReadyTimeout: 15000,
+      responseTimeout: 30,
+    },
   },
 };
 

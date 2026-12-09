@@ -3,6 +3,7 @@ import {
   BarChart3,
   Bot,
   CheckCircle2,
+  CloudDownload,
   Database,
   Download,
   Eye,
@@ -22,7 +23,7 @@ import {
   importDatabaseBackup,
   resetDatabaseToDefaults,
 } from '../db/database';
-import { getTodayDateKey } from '../db/seedData';
+import { createDefaultOtaConfig, getTodayDateKey } from '../db/seedData';
 import type {
   AppSettings,
   Chapter,
@@ -32,7 +33,14 @@ import type {
   Subject,
 } from '../types/models';
 import { fetchAvailableModels, testAiConnection } from '../utils/aiClient';
-import { exportJsonBackupFile } from '../utils/nativeBridge';
+import { exportJsonBackupFile, isNativePlatform } from '../utils/nativeBridge';
+import {
+  checkOtaUpdate,
+  downloadAndApplyOtaUpdate,
+  getRunningVersion,
+  resetToBuiltinVersion,
+  type OtaCheckResult,
+} from '../utils/otaUpdater';
 import {
   computeDailyStudySeries,
   createId,
@@ -100,6 +108,26 @@ export function SettingsPage({
   const [includeImagesInExport, setIncludeImagesInExport] = useState(true);
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  // OTA live-update state
+  const mergedOta = { ...createDefaultOtaConfig(), ...settings.otaConfig };
+  const [otaManifestUrl, setOtaManifestUrl] = useState(mergedOta.manifestUrl);
+  const [otaAutoCheck, setOtaAutoCheck] = useState(mergedOta.autoCheck);
+  const [otaUseMirror, setOtaUseMirror] = useState(mergedOta.useChinaMirror);
+  const [otaMirrorPrefix, setOtaMirrorPrefix] = useState(mergedOta.mirrorPrefix);
+  const [runningVersion, setRunningVersion] = useState('1.0.0');
+  const [isOtaBundle, setIsOtaBundle] = useState(false);
+  const [checkingOta, setCheckingOta] = useState(false);
+  const [applyingOta, setApplyingOta] = useState(false);
+  const [pendingOtaResult, setPendingOtaResult] = useState<OtaCheckResult | null>(null);
+  const [otaMsg, setOtaMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  useEffect(() => {
+    void getRunningVersion().then((info) => {
+      setRunningVersion(info.version);
+      setIsOtaBundle(info.isOtaBundle);
+    });
+  }, []);
+
   useEffect(() => {
     setTargetSchool(settings.targetSchool);
     setTargetMajor(settings.targetMajor);
@@ -110,6 +138,11 @@ export function SettingsPage({
     setApiKey(settings.aiConfig.apiKey);
     setModel(settings.aiConfig.model);
     setIncludeProgressContext(settings.aiConfig.includeProgressContext);
+    const nextOta = { ...createDefaultOtaConfig(), ...settings.otaConfig };
+    setOtaManifestUrl(nextOta.manifestUrl);
+    setOtaAutoCheck(nextOta.autoCheck);
+    setOtaUseMirror(nextOta.useChinaMirror);
+    setOtaMirrorPrefix(nextOta.mirrorPrefix);
   }, [settings]);
 
   useEffect(() => {
@@ -321,6 +354,74 @@ export function SettingsPage({
     } finally {
       e.target.value = '';
     }
+  };
+
+  const handleSaveOtaConfig = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const otaConfig = {
+      manifestUrl: otaManifestUrl.trim(),
+      autoCheck: otaAutoCheck,
+      useChinaMirror: otaUseMirror,
+      mirrorPrefix: otaMirrorPrefix.trim(),
+    };
+    await db.settings.update('main', { otaConfig });
+    setOtaMsg({ type: 'ok', text: '云端更新配置已保存' });
+    return otaConfig;
+  };
+
+  const handleCheckOta = async () => {
+    setCheckingOta(true);
+    setOtaMsg(null);
+    setPendingOtaResult(null);
+    try {
+      const otaConfig = await handleSaveOtaConfig();
+      const res = await checkOtaUpdate(otaConfig);
+      if (res.hasUpdate) {
+        setPendingOtaResult(res);
+        setOtaMsg({
+          type: 'ok',
+          text: `发现新版本 v${res.remoteVersion}（当前 v${res.currentVersion}）${res.manifest.notes ? `：${res.manifest.notes}` : ''}`,
+        });
+      } else {
+        setOtaMsg({
+          type: 'ok',
+          text: `当前已是最新版本（v${res.currentVersion}，云端 v${res.remoteVersion}）`,
+        });
+      }
+    } catch (err) {
+      setOtaMsg({
+        type: 'err',
+        text: (err as Error)?.message || '检查更新失败',
+      });
+    } finally {
+      setCheckingOta(false);
+    }
+  };
+
+  const handleApplyOta = async () => {
+    if (!pendingOtaResult) return;
+    setApplyingOta(true);
+    setOtaMsg({ type: 'ok', text: `正在下载 v${pendingOtaResult.remoteVersion} 更新包...` });
+    try {
+      const otaConfig = {
+        manifestUrl: otaManifestUrl.trim(),
+        autoCheck: otaAutoCheck,
+        useChinaMirror: otaUseMirror,
+        mirrorPrefix: otaMirrorPrefix.trim(),
+      };
+      await downloadAndApplyOtaUpdate(pendingOtaResult, otaConfig);
+    } catch (err) {
+      setOtaMsg({
+        type: 'err',
+        text: (err as Error)?.message || '热更新下载失败',
+      });
+      setApplyingOta(false);
+    }
+  };
+
+  const handleResetBuiltinOta = async () => {
+    if (!window.confirm('确定回滚到安装包内置版本吗？（你的学习数据不会丢失）')) return;
+    await resetToBuiltinVersion();
   };
 
   const handleResetDefaults = async () => {
@@ -758,6 +859,119 @@ export function SettingsPage({
               </div>
             ))}
         </div>
+      </section>
+
+      {/* Cloud OTA Live Update Section */}
+      <section className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-2xs">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <CloudDownload className="h-4 w-4 text-[#0F4C81]" />
+            <h2 className="text-sm font-bold text-slate-800">云端热更新（免重装 APK）</h2>
+          </div>
+          <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-bold text-[#0F4C81]">
+            v{runningVersion}
+            {isOtaBundle ? ' · OTA' : ' · 内置'}
+          </span>
+        </div>
+        <p className="mt-1 text-xs text-slate-500">
+          代码更新发布到云端后，点一下即可把新版网页包下载到手机本地，免重装 APK 且更新完依然离线可用。
+        </p>
+
+        <form onSubmit={handleSaveOtaConfig} className="mt-3 space-y-2.5">
+          <div>
+            <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+              更新清单地址（version.json）
+            </label>
+            <input
+              type="url"
+              value={otaManifestUrl}
+              onChange={(e) => setOtaManifestUrl(e.target.value)}
+              placeholder="https://github.com/你的账号/仓库/releases/download/ota-latest/version.json"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#0F4C81]"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
+            <label className="inline-flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={otaAutoCheck}
+                onChange={(e) => setOtaAutoCheck(e.target.checked)}
+                className="h-3.5 w-3.5 rounded accent-[#0F4C81]"
+              />
+              启动时自动检查更新
+            </label>
+            <label className="inline-flex items-center gap-1.5">
+              <input
+                type="checkbox"
+                checked={otaUseMirror}
+                onChange={(e) => setOtaUseMirror(e.target.checked)}
+                className="h-3.5 w-3.5 rounded accent-[#0F4C81]"
+              />
+              国内 GitHub 加速镜像
+            </label>
+          </div>
+
+          {otaUseMirror && (
+            <div>
+              <label className="mb-1 block text-[11px] text-slate-500">
+                加速镜像前缀（留空则直连）
+              </label>
+              <input
+                type="url"
+                value={otaMirrorPrefix}
+                onChange={(e) => setOtaMirrorPrefix(e.target.value)}
+                placeholder="https://gh-proxy.com/"
+                className="w-full rounded-xl border border-slate-200 px-3 py-1.5 text-xs outline-none focus:border-[#0F4C81]"
+              />
+            </div>
+          )}
+
+          {otaMsg && (
+            <div
+              className={`rounded-xl px-3 py-2 text-xs ${
+                otaMsg.type === 'ok'
+                  ? 'bg-emerald-50 text-emerald-700'
+                  : 'bg-rose-50 text-rose-700'
+              }`}
+            >
+              {otaMsg.text}
+            </div>
+          )}
+
+          <div className="flex gap-2 pt-0.5">
+            <button
+              type="button"
+              disabled={checkingOta || applyingOta}
+              onClick={() => void handleCheckOta()}
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0F4C81] py-2 text-xs font-semibold text-white disabled:opacity-50"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${checkingOta ? 'animate-spin' : ''}`} />
+              {checkingOta ? '检查中...' : '检查新版本'}
+            </button>
+            {pendingOtaResult && (
+              <button
+                type="button"
+                disabled={applyingOta}
+                onClick={() => void handleApplyOta()}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-600 py-2 text-xs font-semibold text-white disabled:opacity-50"
+              >
+                <CloudDownload className="h-3.5 w-3.5" />
+                {applyingOta ? '下载更新中...' : `立即更新 v${pendingOtaResult.remoteVersion}`}
+              </button>
+            )}
+          </div>
+
+          {isNativePlatform() && isOtaBundle && (
+            <button
+              type="button"
+              onClick={() => void handleResetBuiltinOta()}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-1.5 text-[11px] font-medium text-slate-600"
+            >
+              回滚到安装包内置版本
+            </button>
+          )}
+        </form>
       </section>
 
       {/* Local Data Backup & Restore */}

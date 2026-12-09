@@ -30,6 +30,7 @@ import {
   MECH_PRINCIPLE_CARDS,
 } from '../data/mechData';
 import { enqueueFlashcardForReview } from '../utils/reviewQueue';
+import { applyMirrorUrl, compareVersions } from '../utils/otaUpdater';
 import { calculateNextSrs, formatReviewDueText } from '../utils/srs';
 import { computeSubjectMasteryPercent, getDaysUntilExam } from '../utils/stats';
 
@@ -152,11 +153,17 @@ describe('AI 客户端与统计工具', () => {
     expect(normalizeChatCompletionsUrl('https://api.example.com/v1/')).toBe(
       'https://api.example.com/v1/chat/completions',
     );
+    expect(normalizeChatCompletionsUrl('https://api1.feiyuapi.top')).toBe(
+      'https://api1.feiyuapi.top/v1/chat/completions',
+    );
     expect(normalizeChatCompletionsUrl('https://api.example.com/v1/chat/completions')).toBe(
       'https://api.example.com/v1/chat/completions',
     );
     expect(normalizeModelsUrl('https://api.example.com/v1/')).toBe(
       'https://api.example.com/v1/models',
+    );
+    expect(normalizeModelsUrl('https://api1.feiyuapi.top')).toBe(
+      'https://api1.feiyuapi.top/v1/models',
     );
     expect(normalizeModelsUrl('https://api.example.com/v1/chat/completions')).toBe(
       'https://api.example.com/v1/models',
@@ -479,5 +486,24 @@ describe('机械原理与机械设计 65 张知识点记忆卡 & 按需入队抽
       { resetDueNow: true },
     );
     expect(r2).toBe('updated');
+  });
+
+  it('热更新版本号比对与国内 GitHub 镜像 URL 拼接正确', () => {
+    expect(compareVersions('1.0.10', '1.0.2')).toBe(1);
+    expect(compareVersions('1.0.2', '1.0.2')).toBe(0);
+    expect(compareVersions('1.0.1', '1.0.2')).toBe(-1);
+
+    const mirrored = applyMirrorUrl(
+      'https://github.com/z2976636392-hash/selfproving/releases/download/ota-latest/dist.zip',
+      {
+        manifestUrl: '',
+        autoCheck: true,
+        useChinaMirror: true,
+        mirrorPrefix: 'https://gh-proxy.com/',
+      },
+    );
+    expect(mirrored).toBe(
+      'https://gh-proxy.com/https://github.com/z2976636392-hash/selfproving/releases/download/ota-latest/dist.zip',
+    );
   });
 });
