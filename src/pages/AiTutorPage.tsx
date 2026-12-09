@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { db } from '../db/database';
 import { getTodayDateKey } from '../db/seedData';
+import { AiModelControls } from '../components/AiModelControls';
 import { MarkdownMath } from '../components/MarkdownMath';
 import type {
   AiDraftPayload,
@@ -81,6 +82,7 @@ export function AiTutorPage({
   const [attachedImage, setAttachedImage] = useState<string | undefined>(undefined);
   const [isStreaming, setIsStreaming] = useState(false);
   const [streamingContent, setStreamingContent] = useState('');
+  const [streamingReasoning, setStreamingReasoning] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -208,6 +210,7 @@ export function AiTutorPage({
     setAttachedImage(undefined);
     setIsStreaming(true);
     setStreamingContent('');
+    setStreamingReasoning('');
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -228,8 +231,9 @@ export function AiTutorPage({
       : undefined;
 
     let finalText = '';
+    let finalReasoning = '';
     try {
-      finalText = await streamChatCompletion({
+      const result = await streamChatCompletion({
         config: settings.aiConfig,
         personaId,
         history: historyForApi,
@@ -239,7 +243,13 @@ export function AiTutorPage({
           finalText = acc;
           setStreamingContent(acc);
         },
+        onReasoningDelta: (_delta, accR) => {
+          finalReasoning = accR;
+          setStreamingReasoning(accR);
+        },
       });
+      finalText = result.content || finalText;
+      finalReasoning = result.reasoning || finalReasoning;
     } catch (err) {
       if ((err as Error)?.name !== 'AbortError') {
         setErrorMsg((err as Error)?.message || '请求失败，请检查 AI 接口配置');
@@ -253,11 +263,13 @@ export function AiTutorPage({
           sessionId,
           role: 'assistant',
           content: finalText,
+          reasoning: finalReasoning.trim() || undefined,
           createdAt: Date.now(),
         });
         await db.chatSessions.update(sessionId, { updatedAt: Date.now() });
       }
       setStreamingContent('');
+      setStreamingReasoning('');
     }
   };
 
@@ -372,6 +384,11 @@ export function AiTutorPage({
             );
           })}
         </div>
+
+        <AiModelControls
+          aiConfig={settings.aiConfig}
+          onOpenAiSettings={onOpenAiSettings}
+        />
 
         {/* Unconfigured API Banner */}
         {aiConfigError && (
@@ -501,6 +518,16 @@ export function AiTutorPage({
                     </div>
                   ) : (
                     <>
+                      {msg.reasoning && (
+                        <details className="mb-2 rounded-xl border border-indigo-100 bg-indigo-50/60 px-2.5 py-1.5 text-[11px] text-indigo-900">
+                          <summary className="cursor-pointer font-semibold text-indigo-700">
+                            查看思考过程（{msg.reasoning.length} 字）
+                          </summary>
+                          <div className="mt-1.5 whitespace-pre-wrap border-t border-indigo-100 pt-1.5 text-[11px] leading-relaxed text-slate-600">
+                            {msg.reasoning}
+                          </div>
+                        </details>
+                      )}
                       <MarkdownMath content={msg.content} className="text-xs" />
                       <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-1.5 text-[11px] text-slate-400">
                         <button
@@ -540,10 +567,20 @@ export function AiTutorPage({
             {isStreaming && (
               <div className="flex justify-start">
                 <div className="max-w-[90%] rounded-3xl rounded-bl-md border border-sky-200 bg-white px-3.5 py-2.5 text-slate-800 shadow-2xs">
+                  {streamingReasoning && (
+                    <div className="mb-2 rounded-xl bg-indigo-50/70 px-2.5 py-1.5 text-[11px] text-indigo-800">
+                      <div className="font-semibold">深度思考中...</div>
+                      <div className="mt-1 max-h-24 overflow-y-auto whitespace-pre-wrap text-slate-600">
+                        {streamingReasoning}
+                      </div>
+                    </div>
+                  )}
                   {streamingContent ? (
                     <MarkdownMath content={streamingContent} className="text-xs" />
                   ) : (
-                    <span className="text-xs text-slate-400">思考推导中...</span>
+                    <span className="text-xs text-slate-400">
+                      {streamingReasoning ? '整理最终回答...' : '思考推导中...'}
+                    </span>
                   )}
                 </div>
               </div>

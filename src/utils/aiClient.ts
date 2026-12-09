@@ -7,6 +7,7 @@ import type {
   ChatMessage,
   ExplainMode,
   MistakeItem,
+  ReasoningEffort,
   Subject,
 } from '../types/models';
 import { computeSubjectMasteryPercent, getDaysUntilExam } from './stats';
@@ -287,6 +288,7 @@ export function buildProgressContextSummary(params: {
 
 export function parseSseChunk(buffer: string): {
   deltas: string[];
+  reasoningDeltas: string[];
   rest: string;
   done: boolean;
 } {
@@ -294,6 +296,7 @@ export function parseSseChunk(buffer: string): {
   const lines = normalized.split('\n');
   const rest = lines.pop() ?? '';
   const deltas: string[] = [];
+  const reasoningDeltas: string[] = [];
   let done = false;
 
   for (const rawLine of lines) {
@@ -306,7 +309,12 @@ export function parseSseChunk(buffer: string): {
     }
     try {
       const parsed = JSON.parse(dataStr);
-      const content = parsed?.choices?.[0]?.delta?.content;
+      const delta = parsed?.choices?.[0]?.delta;
+      const content = delta?.content;
+      const reasoning = delta?.reasoning_content ?? delta?.reasoning;
+      if (typeof reasoning === 'string' && reasoning.length > 0) {
+        reasoningDeltas.push(reasoning);
+      }
       if (typeof content === 'string' && content.length > 0) {
         deltas.push(content);
       }
@@ -315,7 +323,26 @@ export function parseSseChunk(buffer: string): {
     }
   }
 
-  return { deltas, rest, done };
+  return { deltas, reasoningDeltas, rest, done };
+}
+
+export function buildCompletionPayload(params: {
+  model: string;
+  messages: unknown[];
+  temperature: number;
+  stream: boolean;
+  reasoningEffort?: ReasoningEffort;
+}): Record<string, unknown> {
+  const payload: Record<string, unknown> = {
+    model: params.model.trim(),
+    messages: params.messages,
+    temperature: params.temperature,
+    stream: params.stream,
+  };
+  if (params.reasoningEffort && params.reasoningEffort !== 'auto') {
+    payload.reasoning_effort = params.reasoningEffort;
+  }
+  return payload;
 }
 
 export function buildOpenAiMessages(params: {
@@ -409,20 +436,40 @@ export async function streamChatCompletion(params: {
   history: Pick<ChatMessage, 'role' | 'content' | 'imageDataUrl' | 'attachments'>[];
   contextSummary?: string;
   customSystemPrompt?: string;
+  modelOverride?: string;
+  reasoningEffortOverride?: ReasoningEffort;
   signal?: AbortSignal;
   onDelta: (chunk: string, accumulated: string) => void;
-}): Promise<string> {
-  const validationError = validateAiConfig(params.config);
+  onReasoningDelta?: (chunk: string, accumulatedReasoning: string) => void;
+}): Promise<{ content: string; reasoning: string }> {
+  const activeModel = (params.modelOverride ?? params.config.model).trim();
+  const activeEffort: ReasoningEffort =
+    params.reasoningEffortOverride ?? params.config.reasoningEffort ?? 'auto';
+  const effectiveConfig: AiConfig = {
+    ...params.config,
+    model: activeModel,
+    reasoningEffort: activeEffort,
+  };
+
+  const validationError = validateAiConfig(effectiveConfig);
   if (validationError) {
     throw new Error(validationError);
   }
 
-  const endpoint = normalizeChatCompletionsUrl(params.config.baseUrl);
+  const endpoint = normalizeChatCompletionsUrl(effectiveConfig.baseUrl);
   const messages = buildOpenAiMessages({
     personaId: params.personaId,
     history: params.history,
     contextSummary: params.contextSummary,
     customSystemPrompt: params.customSystemPrompt,
+  });
+
+  const streamPayload = buildCompletionPayload({
+    model: effectiveConfig.model,
+    messages,
+    temperature: effectiveConfig.temperature,
+    stream: true,
+    reasoningEffort: activeEffort,
   });
 
   let response: Response;
@@ -431,14 +478,9 @@ export async function streamChatCompletion(params: {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${params.config.apiKey.trim()}`,
+        Authorization: `Bearer ${effectiveConfig.apiKey.trim()}`,
       },
-      body: JSON.stringify({
-        model: params.config.model.trim(),
-        messages,
-        temperature: params.config.temperature,
-        stream: true,
-      }),
+      body: JSON.stringify(streamPayload),
       signal: params.signal,
     });
   } catch (err) {
@@ -447,18 +489,20 @@ export async function streamChatCompletion(params: {
     }
     // Native Android fallback: bypass WebView CORS via CapacitorHttp
     if (Capacitor.isNativePlatform()) {
+      const nativePayload = buildCompletionPayload({
+        model: effectiveConfig.model,
+        messages,
+        temperature: effectiveConfig.temperature,
+        stream: false,
+        reasoningEffort: activeEffort,
+      });
       const nativeRes = await CapacitorHttp.post({
         url: endpoint,
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${params.config.apiKey.trim()}`,
+          Authorization: `Bearer ${effectiveConfig.apiKey.trim()}`,
         },
-        data: {
-          model: params.config.model.trim(),
-          messages,
-          temperature: params.config.temperature,
-          stream: false,
-        },
+        data: nativePayload,
       });
       if (nativeRes.status < 200 || nativeRes.status >= 300) {
         const msg =
@@ -469,11 +513,17 @@ export async function streamChatCompletion(params: {
       }
       const parsed =
         typeof nativeRes.data === 'string' ? JSON.parse(nativeRes.data) : nativeRes.data;
-      const fullText = parsed?.choices?.[0]?.message?.content ?? '';
+      const messageObj = parsed?.choices?.[0]?.message;
+      const fullText = messageObj?.content ?? '';
+      const fullReasoning =
+        messageObj?.reasoning_content ?? messageObj?.reasoning ?? '';
+      if (fullReasoning && params.onReasoningDelta) {
+        params.onReasoningDelta(fullReasoning, fullReasoning);
+      }
       if (fullText) {
         params.onDelta(fullText, fullText);
       }
-      return fullText;
+      return { content: fullText, reasoning: fullReasoning };
     }
     throw new Error(
       '请求接口失败：请检查网络连接、Base URL 拼写，或确认该接口在当前环境下允许跨域访问（CORS）。',
@@ -490,17 +540,24 @@ export async function streamChatCompletion(params: {
   const contentType = response.headers.get('content-type') || '';
   if (contentType.includes('application/json') || !response.body) {
     const json = await response.json();
-    const fullText = json?.choices?.[0]?.message?.content ?? '';
+    const messageObj = json?.choices?.[0]?.message;
+    const fullText = messageObj?.content ?? '';
+    const fullReasoning =
+      messageObj?.reasoning_content ?? messageObj?.reasoning ?? '';
+    if (fullReasoning && params.onReasoningDelta) {
+      params.onReasoningDelta(fullReasoning, fullReasoning);
+    }
     if (fullText) {
       params.onDelta(fullText, fullText);
     }
-    return fullText;
+    return { content: fullText, reasoning: fullReasoning };
   }
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder('utf-8');
   let buffer = '';
   let accumulated = '';
+  let accumulatedReasoning = '';
 
   while (true) {
     const { done, value } = await reader.read();
@@ -508,6 +565,10 @@ export async function streamChatCompletion(params: {
     buffer += decoder.decode(value, { stream: true });
     const parsed = parseSseChunk(buffer);
     buffer = parsed.rest;
+    for (const rDelta of parsed.reasoningDeltas) {
+      accumulatedReasoning += rDelta;
+      params.onReasoningDelta?.(rDelta, accumulatedReasoning);
+    }
     for (const delta of parsed.deltas) {
       accumulated += delta;
       params.onDelta(delta, accumulated);
@@ -515,7 +576,7 @@ export async function streamChatCompletion(params: {
     if (parsed.done) break;
   }
 
-  return accumulated;
+  return { content: accumulated, reasoning: accumulatedReasoning };
 }
 
 export async function testAiConnection(config: AiConfig): Promise<string> {

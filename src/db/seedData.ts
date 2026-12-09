@@ -44,6 +44,8 @@ export function createDefaultSettings(): AppSettings {
       model: '',
       temperature: 0.4,
       includeProgressContext: true,
+      reasoningEffort: 'auto',
+      availableModels: [],
     },
     otaConfig: createDefaultOtaConfig(),
   };

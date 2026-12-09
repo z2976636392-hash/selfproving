@@ -90,7 +90,9 @@ export function SettingsPage({
   const [showKey, setShowKey] = useState(false);
   const [testingAi, setTestingAi] = useState(false);
   const [fetchingModels, setFetchingModels] = useState(false);
-  const [availableModels, setAvailableModels] = useState<string[]>([]);
+  const [availableModels, setAvailableModels] = useState<string[]>(
+    settings.aiConfig.availableModels ?? [],
+  );
   const [modelSearch, setModelSearch] = useState('');
   const [aiStatusMsg, setAiStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(
     null,
@@ -138,6 +140,9 @@ export function SettingsPage({
     setApiKey(settings.aiConfig.apiKey);
     setModel(settings.aiConfig.model);
     setIncludeProgressContext(settings.aiConfig.includeProgressContext);
+    if (Array.isArray(settings.aiConfig.availableModels)) {
+      setAvailableModels(settings.aiConfig.availableModels);
+    }
     const nextOta = { ...createDefaultOtaConfig(), ...settings.otaConfig };
     setOtaManifestUrl(nextOta.manifestUrl);
     setOtaAutoCheck(nextOta.autoCheck);
@@ -194,11 +199,13 @@ export function SettingsPage({
     e.preventDefault();
     await db.settings.update('main', {
       aiConfig: {
+        ...settings.aiConfig,
         baseUrl: baseUrl.trim(),
         apiKey: apiKey.trim(),
         model: model.trim(),
         temperature: settings.aiConfig.temperature,
         includeProgressContext,
+        availableModels,
       },
     });
     setAiStatusMsg({ type: 'ok', text: 'AI 接口配置已保存到本机' });
@@ -217,14 +224,26 @@ export function SettingsPage({
     if (!silent) setAiStatusMsg(null);
     try {
       const models = await fetchAvailableModels(trimmedUrl, trimmedKey);
+      const nextModel = model.trim() || models[0] || '';
       setAvailableModels(models);
       setModelSearch('');
       if (!model.trim() && models.length > 0) {
         setModel(models[0]);
       }
+      await db.settings.update('main', {
+        aiConfig: {
+          ...settings.aiConfig,
+          baseUrl: trimmedUrl,
+          apiKey: trimmedKey,
+          model: nextModel,
+          temperature: settings.aiConfig.temperature,
+          includeProgressContext,
+          availableModels: models,
+        },
+      });
       setAiStatusMsg({
         type: 'ok',
-        text: `已自动获取 ${models.length} 个可用模型${!model.trim() ? `，已默认选中 ${models[0]}` : '，可在下方下拉选择'}`,
+        text: `已自动获取并缓存 ${models.length} 个模型（AI 讲解与助教页均可随时切换）`,
       });
     } catch (err) {
       if (!silent) {

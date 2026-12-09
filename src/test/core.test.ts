@@ -8,6 +8,7 @@ import {
   validateBackupPayload,
 } from '../db/database';
 import {
+  buildCompletionPayload,
   buildExplainSystemPrompt,
   buildOpenAiMessages,
   buildProgressContextSummary,
@@ -193,11 +194,13 @@ describe('AI 客户端与统计工具', () => {
     fetchSpy.mockRestore();
   });
 
-  it('正确解析分片 SSE 流式数据与多模态图文消息', () => {
+  it('正确解析分片 SSE 流式数据（含思考过程）与思考强度请求参数', () => {
     const chunk1 =
+      'data: {"choices":[{"delta":{"reasoning_content":"先看分母阶数"}}]}\n\n' +
       'data: {"choices":[{"delta":{"content":"高数"}}]}\n\n' +
       'data: {"choices":[{"delta":{"content":"极限"}}';
     const r1 = parseSseChunk(chunk1);
+    expect(r1.reasoningDeltas).toEqual(['先看分母阶数']);
     expect(r1.deltas).toEqual(['高数']);
     expect(r1.done).toBe(false);
 
@@ -205,6 +208,24 @@ describe('AI 客户端与统计工具', () => {
     const r2 = parseSseChunk(chunk2);
     expect(r2.deltas).toEqual(['极限']);
     expect(r2.done).toBe(true);
+
+    const autoPayload = buildCompletionPayload({
+      model: 'gpt-4o-mini',
+      messages: [],
+      temperature: 0.4,
+      stream: true,
+      reasoningEffort: 'auto',
+    });
+    expect(autoPayload.reasoning_effort).toBeUndefined();
+
+    const highPayload = buildCompletionPayload({
+      model: 'o3-mini',
+      messages: [],
+      temperature: 0.4,
+      stream: true,
+      reasoningEffort: 'high',
+    });
+    expect(highPayload.reasoning_effort).toBe('high');
 
     const msgs = buildOpenAiMessages({
       personaId: 'mech',

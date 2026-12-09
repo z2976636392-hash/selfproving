@@ -122,11 +122,14 @@ export interface FileAttachment {
   truncated?: boolean;
 }
 
+export type ReasoningEffort = 'auto' | 'low' | 'medium' | 'high';
+
 export interface ChatMessage {
   id: string;
   sessionId: string;
   role: 'user' | 'assistant';
   content: string;
+  reasoning?: string;
   imageDataUrl?: string;
   attachments?: FileAttachment[];
   createdAt: number;
@@ -138,6 +141,8 @@ export interface AiConfig {
   model: string;
   temperature: number;
   includeProgressContext: boolean;
+  reasoningEffort?: ReasoningEffort;
+  availableModels?: string[];
 }
 
 export interface OtaConfig {
