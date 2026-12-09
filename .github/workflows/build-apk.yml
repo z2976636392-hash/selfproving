@@ -42,12 +42,15 @@ jobs:
           (cd dist && zip -qr ../dist.zip .)
           node -e '
             const fs = require("fs");
+            const crypto = require("crypto");
             const ver = process.env.OTA_VERSION;
             const repo = process.env.REPO;
             const rawMsg = (process.env.COMMIT_MSG || "云端热更新").split("\n")[0].trim();
+            const checksum = crypto.createHash("sha256").update(fs.readFileSync("dist.zip")).digest("hex");
             const manifest = {
               version: ver,
               url: `https://github.com/${repo}/releases/download/ota-latest/dist.zip`,
+              checksum,
               notes: rawMsg,
               publishedAt: new Date().toISOString()
             };
