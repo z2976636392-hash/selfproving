@@ -18,7 +18,7 @@ export function getTodayDateKey(date = new Date()): string {
 export const DEFAULT_OTA_MANIFEST_URL =
   'https://github.com/z2976636392-hash/selfproving/releases/download/ota-latest/version.json';
 
-export const DEFAULT_OTA_MIRROR_PREFIX = 'https://gh-proxy.com/';
+export const DEFAULT_OTA_MIRROR_PREFIX = 'https://ghfast.top/';
 
 export function createDefaultOtaConfig() {
   return {
