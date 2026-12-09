@@ -6,6 +6,7 @@ import { createDefaultOtaConfig } from '../db/seedData';
 export interface OtaManifest {
   version: string;
   url: string;
+  checksum?: string;
   notes?: string;
   publishedAt?: string;
 }
@@ -165,6 +166,7 @@ export async function checkOtaUpdate(
     manifest: {
       version: manifest.version,
       url: manifest.url,
+      checksum: manifest.checksum,
       notes: manifest.notes,
       publishedAt: manifest.publishedAt,
     },
@@ -180,19 +182,36 @@ export async function downloadAndApplyOtaUpdate(
     throw new Error('网页浏览器预览模式无需热更新，刷新网页即可看到最新代码；该功能用于安卓 App 端。');
   }
 
+  const checksum = checkResult.manifest.checksum?.trim() ?? '';
+  if (!checksum) {
+    throw new Error('云端更新清单缺少 SHA-256 校验码（checksum），请等待云端重新生成 version.json');
+  }
+
   const config: OtaConfig = { ...createDefaultOtaConfig(), ...rawConfig };
-  const primaryUrl = applyMirrorUrl(checkResult.manifest.url, config);
-  const fallbackUrl = checkResult.manifest.url;
-  const urls =
-    primaryUrl !== fallbackUrl ? [primaryUrl, fallbackUrl] : [primaryUrl];
+  const rawUrl = checkResult.manifest.url;
+  const candidates: string[] = [];
+  const pushUnique = (u: string) => {
+    if (u && !candidates.includes(u)) candidates.push(u);
+  };
+
+  if (config.useChinaMirror) {
+    pushUnique(applyMirrorUrl(rawUrl, config));
+    for (const fallbackMirror of ['https://ghfast.top/', 'https://gh-proxy.com/', 'https://gh-proxy.org/']) {
+      if (rawUrl.startsWith('https://github.com/')) {
+        pushUnique(`${fallbackMirror}${rawUrl}`);
+      }
+    }
+  }
+  pushUnique(rawUrl);
 
   let bundle = null;
   let lastErr: Error | null = null;
-  for (const url of urls) {
+  for (const url of candidates) {
     try {
       bundle = await CapacitorUpdater.download({
         url,
         version: checkResult.remoteVersion,
+        checksum,
       });
       if (bundle?.id) break;
     } catch (err) {
