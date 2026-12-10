@@ -306,3 +306,11 @@ export interface AiDraftPayload {
   prompt: string;
   imageDataUrl?: string;
 }
+
+export interface ExplainDraftPayload {
+  subjectId?: string;
+  mode?: ExplainMode;
+  prompt: string;
+  imageDataUrl?: string;
+  mistakeId?: string;
+}
