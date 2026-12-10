@@ -135,6 +135,17 @@ export interface ChatMessage {
   createdAt: number;
 }
 
+export interface AiEndpointProfile {
+  id: string;
+  name: string;
+  baseUrl: string;
+  apiKey: string;
+  model: string;
+  availableModels?: string[];
+  reasoningEffort?: ReasoningEffort;
+  temperature?: number;
+}
+
 export interface AiConfig {
   baseUrl: string;
   apiKey: string;
@@ -143,6 +154,8 @@ export interface AiConfig {
   includeProgressContext: boolean;
   reasoningEffort?: ReasoningEffort;
   availableModels?: string[];
+  endpoints?: AiEndpointProfile[];
+  activeEndpointId?: string;
 }
 
 export interface OtaConfig {
