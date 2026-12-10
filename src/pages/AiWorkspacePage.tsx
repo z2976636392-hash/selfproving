@@ -1,5 +1,9 @@
+import { useState } from 'react';
+import { db } from '../db/database';
+import { AiChatDrawer } from '../components/ai/AiChatDrawer';
 import type {
   AiDraftPayload,
+  AiPersonaId,
   AppSettings,
   Chapter,
   ChatMessage,
@@ -47,64 +51,103 @@ export function AiWorkspacePage({
   onConsumeTutorDraft,
   onOpenAiSettings,
 }: AiWorkspacePageProps) {
-  const modeSwitcher = (
-    <div className="inline-flex rounded-xl bg-black/[0.06] p-0.5">
-      <button
-        type="button"
-        onClick={() => onChangeMode('explain')}
-        className={`rounded-[10px] px-2.5 py-1 text-[11px] font-semibold transition ${
-          mode === 'explain'
-            ? 'bg-white text-zinc-900 shadow-2xs'
-            : 'text-zinc-500 hover:text-zinc-700'
-        }`}
-      >
-        拍题讲解
-      </button>
-      <button
-        type="button"
-        onClick={() => onChangeMode('tutor')}
-        className={`rounded-[10px] px-2.5 py-1 text-[11px] font-semibold transition ${
-          mode === 'tutor'
-            ? 'bg-white text-zinc-900 shadow-2xs'
-            : 'text-zinc-500 hover:text-zinc-700'
-        }`}
-      >
-        学科助教
-      </button>
-    </div>
-  );
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [activeExplainSessionId, setActiveExplainSessionId] = useState<string | null>(null);
+  const [activeTutorSessionId, setActiveTutorSessionId] = useState<string | null>(null);
+  const [tutorPersonaId, setTutorPersonaId] = useState<AiPersonaId>('math2');
 
-  if (mode === 'explain') {
-    return (
-      <AiExplainPage
-        settings={settings}
-        subjects={subjects}
-        chapters={chapters}
-        mistakes={mistakes}
-        focusSessions={focusSessions}
-        chatSessions={chatSessions}
-        chatMessages={chatMessages}
-        pendingDraft={pendingExplainDraft}
-        onConsumeDraft={onConsumeExplainDraft}
-        onOpenAiSettings={onOpenAiSettings}
-        modeSwitcher={modeSwitcher}
-      />
-    );
-  }
+  const activeSessionId =
+    mode === 'explain' ? activeExplainSessionId : activeTutorSessionId;
+
+  const handleNewChat = (targetMode?: AiWorkspaceMode, nextPersona?: AiPersonaId) => {
+    const resolvedMode = targetMode ?? mode;
+    if (resolvedMode !== mode) {
+      onChangeMode(resolvedMode);
+    }
+    if (resolvedMode === 'explain') {
+      setActiveExplainSessionId(null);
+    } else {
+      if (nextPersona && nextPersona !== 'explain') {
+        setTutorPersonaId(nextPersona);
+      }
+      setActiveTutorSessionId(null);
+    }
+  };
+
+  const handleSelectSession = (session: ChatSession) => {
+    if (session.personaId === 'explain') {
+      onChangeMode('explain');
+      setActiveExplainSessionId(session.id);
+    } else {
+      onChangeMode('tutor');
+      setTutorPersonaId(session.personaId);
+      setActiveTutorSessionId(session.id);
+    }
+  };
+
+  const handleDeleteSession = async (sessionId: string) => {
+    await db.transaction('rw', [db.chatSessions, db.chatMessages], async () => {
+      await db.chatMessages.where('sessionId').equals(sessionId).delete();
+      await db.chatSessions.delete(sessionId);
+    });
+    if (activeExplainSessionId === sessionId) setActiveExplainSessionId(null);
+    if (activeTutorSessionId === sessionId) setActiveTutorSessionId(null);
+  };
 
   return (
-    <AiTutorPage
-      settings={settings}
-      subjects={subjects}
-      chapters={chapters}
-      mistakes={mistakes}
-      focusSessions={focusSessions}
-      chatSessions={chatSessions}
-      chatMessages={chatMessages}
-      pendingDraft={pendingTutorDraft}
-      onConsumeDraft={onConsumeTutorDraft}
-      onOpenAiSettings={onOpenAiSettings}
-      modeSwitcher={modeSwitcher}
-    />
+    <>
+      {mode === 'explain' ? (
+        <AiExplainPage
+          settings={settings}
+          subjects={subjects}
+          chapters={chapters}
+          mistakes={mistakes}
+          focusSessions={focusSessions}
+          chatSessions={chatSessions}
+          chatMessages={chatMessages}
+          activeSessionId={activeExplainSessionId}
+          onSelectSessionId={setActiveExplainSessionId}
+          pendingDraft={pendingExplainDraft}
+          onConsumeDraft={onConsumeExplainDraft}
+          onOpenDrawer={() => setDrawerOpen(true)}
+          onToggleMode={() => onChangeMode('tutor')}
+          onOpenAiSettings={onOpenAiSettings}
+        />
+      ) : (
+        <AiTutorPage
+          settings={settings}
+          subjects={subjects}
+          chapters={chapters}
+          mistakes={mistakes}
+          focusSessions={focusSessions}
+          chatSessions={chatSessions}
+          chatMessages={chatMessages}
+          personaId={tutorPersonaId}
+          onChangePersonaId={setTutorPersonaId}
+          activeSessionId={activeTutorSessionId}
+          onSelectSessionId={setActiveTutorSessionId}
+          pendingDraft={pendingTutorDraft}
+          onConsumeDraft={onConsumeTutorDraft}
+          onOpenDrawer={() => setDrawerOpen(true)}
+          onToggleMode={() => onChangeMode('explain')}
+          onOpenAiSettings={onOpenAiSettings}
+        />
+      )}
+
+      <AiChatDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        mode={mode}
+        activeSessionId={activeSessionId}
+        activeTutorPersona={tutorPersonaId}
+        aiConfig={settings.aiConfig}
+        chatSessions={chatSessions}
+        chatMessages={chatMessages}
+        onNewChat={handleNewChat}
+        onSelectSession={handleSelectSession}
+        onDeleteSession={(id) => void handleDeleteSession(id)}
+        onOpenAiSettings={onOpenAiSettings}
+      />
+    </>
   );
 }

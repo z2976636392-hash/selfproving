@@ -4,6 +4,7 @@ import {
   Check,
   ChevronDown,
   Cpu,
+  Lightbulb,
   PlugZap,
   Plus,
   RefreshCw,
@@ -403,6 +404,78 @@ export function AiModelControls({
           <p className="text-[10px] text-zinc-400">
             选「默认」不附加参数；选低/中/高时发送 reasoning_effort 参数，适配支持思考强度的推理模型。
           </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function AiEffortChip({ aiConfig }: { aiConfig: AiConfig }) {
+  const [open, setOpen] = useState(false);
+  const currentEffort: ReasoningEffort = aiConfig.reasoningEffort ?? 'auto';
+  const currentMeta =
+    REASONING_EFFORT_OPTIONS.find((o) => o.id === currentEffort) ??
+    REASONING_EFFORT_OPTIONS[0];
+
+  const handleSelect = async (effort: ReasoningEffort) => {
+    const nextConfig = patchActiveAiEndpoint(aiConfig, { reasoningEffort: effort });
+    await db.settings.update('main', { aiConfig: nextConfig });
+    setOpen(false);
+  };
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-label="切换思考强度"
+        title={`思考强度：${currentMeta.label}`}
+        className={`inline-flex h-8 items-center gap-1 rounded-full px-2 text-xs font-medium transition ${
+          currentEffort !== 'auto'
+            ? 'bg-[#0F4C81]/10 text-[#0F4C81]'
+            : 'text-zinc-500 hover:bg-black/[0.04]'
+        }`}
+      >
+        <Lightbulb className="h-[17px] w-[17px]" />
+        {currentEffort !== 'auto' && (
+          <span className="text-[10px] font-semibold">{currentMeta.shortLabel}</span>
+        )}
+      </button>
+
+      {open && (
+        <div className="absolute bottom-full left-0 z-40 mb-2 w-60 space-y-2 rounded-2xl border border-black/[0.08] bg-white p-3 shadow-lg">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-zinc-900">思考强度</span>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="p-0.5 text-zinc-400"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {REASONING_EFFORT_OPTIONS.map((opt) => {
+              const active = opt.id === currentEffort;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => void handleSelect(opt.id)}
+                  className={`rounded-xl border px-2.5 py-1.5 text-left transition ${
+                    active
+                      ? 'border-zinc-900 bg-zinc-900 text-white'
+                      : 'border-black/[0.06] bg-[#F9F9F7] text-zinc-700'
+                  }`}
+                >
+                  <div className="text-[11px] font-semibold">{opt.label}</div>
+                  <div className={`text-[10px] ${active ? 'text-zinc-300' : 'text-zinc-400'}`}>
+                    {opt.desc}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
     </div>

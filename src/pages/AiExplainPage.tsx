@@ -1,27 +1,26 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowDown,
+  ArrowUp,
   BookmarkPlus,
   Camera,
   Copy,
   FileDown,
   FileText,
-  History,
   Image as ImageIcon,
   Loader2,
-  MessageSquarePlus,
   Paperclip,
+  Plus,
   RotateCcw,
-  Send,
-  Settings,
+  SlidersHorizontal,
   Square,
-  Trash2,
   X,
 } from 'lucide-react';
 import { db } from '../db/database';
 import { getTodayDateKey } from '../db/seedData';
-import { AiModelControls } from '../components/AiModelControls';
+import { AiEffortChip } from '../components/AiModelControls';
+import { AiTopBar } from '../components/ai/AiTopBar';
 import { MarkdownMath } from '../components/MarkdownMath';
 import {
   ERROR_REASONS,
@@ -68,10 +67,13 @@ interface AiExplainPageProps {
   focusSessions: FocusSession[];
   chatSessions: ChatSession[];
   chatMessages: ChatMessage[];
+  activeSessionId: string | null;
+  onSelectSessionId: (id: string | null) => void;
   pendingDraft?: ExplainDraftPayload | null;
   onConsumeDraft?: () => void;
+  onOpenDrawer: () => void;
+  onToggleMode: () => void;
   onOpenAiSettings: () => void;
-  modeSwitcher?: ReactNode;
 }
 
 const EXPLAIN_MODES: Array<{ id: ExplainMode; label: string; desc: string }> = [
@@ -88,10 +90,13 @@ export function AiExplainPage({
   focusSessions,
   chatSessions,
   chatMessages,
+  activeSessionId,
+  onSelectSessionId,
   pendingDraft,
   onConsumeDraft,
+  onOpenDrawer,
+  onToggleMode,
   onOpenAiSettings,
-  modeSwitcher,
 }: AiExplainPageProps) {
   const enabledSubjects = useMemo(
     () => subjects.filter((s) => s.enabled).sort((a, b) => a.order - b.order),
@@ -102,8 +107,8 @@ export function AiExplainPage({
     enabledSubjects[0]?.id ?? 'math2',
   );
   const [explainMode, setExplainMode] = useState<ExplainMode>('step-by-step');
-  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
-  const [showHistory, setShowHistory] = useState(false);
+  const [showModeMenu, setShowModeMenu] = useState(false);
+  const [showAttachMenu, setShowAttachMenu] = useState(false);
 
   const [inputText, setInputText] = useState('');
   const [pendingAttachments, setPendingAttachments] = useState<FileAttachment[]>([]);
@@ -164,7 +169,7 @@ export function AiExplainPage({
     if (pendingDraft.mode) {
       setExplainMode(pendingDraft.mode);
     }
-    setActiveSessionId(null);
+    onSelectSessionId(null);
     setInputText(pendingDraft.prompt);
     setPendingAttachments(
       pendingDraft.imageDataUrl
@@ -309,7 +314,7 @@ export function AiExplainPage({
         createdAt: now,
         updatedAt: now,
       });
-      setActiveSessionId(sessionId);
+      onSelectSessionId(sessionId);
     } else {
       await db.chatSessions.update(sessionId, { updatedAt: now });
     }
@@ -602,246 +607,77 @@ export function AiExplainPage({
     showToast('已保存到抽背卡片库');
   };
 
-  const handleDeleteSession = async (sessionId: string) => {
-    await db.transaction('rw', [db.chatSessions, db.chatMessages], async () => {
-      await db.chatMessages.where('sessionId').equals(sessionId).delete();
-      await db.chatSessions.delete(sessionId);
-    });
-    if (activeSessionId === sessionId) {
-      setActiveSessionId(null);
-    }
-  };
-
   const hasConversation = currentMessages.length > 0 || isStreaming;
+  const activeSession = explainSessions.find((s) => s.id === activeSessionId);
+  const currentExplainMeta =
+    EXPLAIN_MODES.find((m) => m.id === explainMode) ?? EXPLAIN_MODES[0];
+
+  const handleNewChat = () => {
+    onSelectSessionId(null);
+    setPendingAttachments([]);
+    setErrorMsg(null);
+    setShowScrollBottom(false);
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* Minimalist Persistent Header */}
-      <header className="relative z-30 shrink-0 space-y-2 border-b border-black/[0.06] bg-[#F6F6F3] pb-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            {modeSwitcher ?? (
-              <h1 className="text-sm font-bold text-zinc-900">拍题讲解</h1>
-            )}
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            {currentMessages.length > 0 && (
-              <button
-                type="button"
-                onClick={() => void handleExportSessionNote()}
-                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-black/[0.07] bg-white px-2 py-1 text-[11px] font-medium text-zinc-600"
-                title="导出整段对话为 Markdown 笔记"
-              >
-                <FileDown className="h-3.5 w-3.5" />
-                笔记
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setShowHistory((v) => !v)}
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-black/[0.07] bg-white px-2 py-1 text-[11px] font-medium text-zinc-600"
-            >
-              <History className="h-3.5 w-3.5" />
-              记录
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveSessionId(null);
-                setPendingAttachments([]);
-                setErrorMsg(null);
-                setShowScrollBottom(false);
-              }}
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-white"
-            >
-              <MessageSquarePlus className="h-3.5 w-3.5" />
-              新题
-            </button>
-          </div>
-        </div>
-
-        {/* Single-Row Combined Subject + Explain Mode Bar */}
-        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
-          {enabledSubjects.map((s) => {
-            const active = s.id === subjectId;
-            return (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => setSubjectId(s.id)}
-                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                  active
-                    ? 'bg-zinc-900 text-white'
-                    : 'bg-white text-zinc-600 ring-1 ring-black/[0.07]'
-                }`}
-              >
-                {s.shortName}
-              </button>
-            );
-          })}
-          <span className="mx-0.5 h-3.5 w-px shrink-0 bg-zinc-300" />
-          {EXPLAIN_MODES.map((m) => {
-            const active = m.id === explainMode;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => setExplainMode(m.id)}
-                title={m.desc}
-                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                  active
-                    ? 'bg-[#0F4C81] text-white'
-                    : 'bg-white text-zinc-600 ring-1 ring-black/[0.07]'
-                }`}
-              >
-                {m.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <AiModelControls
-          aiConfig={settings.aiConfig}
-          onOpenAiSettings={onOpenAiSettings}
-        />
-
-        {/* Unconfigured API Banner */}
-        {aiConfigError && (
-          <button
-            type="button"
-            onClick={onOpenAiSettings}
-            className="apple-card flex w-full items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left transition active:scale-[0.99]"
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              <AlertCircle className="h-4 w-4 shrink-0 text-amber-500" />
-              <div className="min-w-0">
-                <div className="truncate text-xs font-semibold text-zinc-900">
-                  尚未填写 AI 接口与 Key
-                </div>
-                <div className="truncate text-[10px] text-zinc-400">
-                  点击前往「我的 → AI 助教接口」填入配置
-                </div>
-              </div>
-            </div>
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-zinc-900 px-2.5 py-1 text-[10px] font-semibold text-white">
-              <Settings className="h-3 w-3" />
-              去配置
-            </span>
-          </button>
-        )}
-
-        {/* Floating History Drawer */}
-        {showHistory && (
-          <div className="absolute inset-x-0 top-full z-40 mt-1.5 space-y-2 rounded-2xl border border-black/[0.08] bg-white p-3 shadow-lg">
-            <div className="flex items-center justify-between text-xs font-bold text-zinc-900">
-              <span>AI 讲解历史（{explainSessions.length}）</span>
-              <button type="button" onClick={() => setShowHistory(false)}>
-                <X className="h-4 w-4 text-zinc-400" />
-              </button>
-            </div>
-            {explainSessions.length === 0 ? (
-              <div className="rounded-xl bg-[#F6F6F3] py-3 text-center text-xs text-zinc-400">
-                暂无讲解记录
-              </div>
-            ) : (
-              <div className="max-h-52 divide-y divide-black/[0.04] overflow-y-auto rounded-xl border border-black/[0.05]">
-                {explainSessions.map((sess) => (
-                  <div
-                    key={sess.id}
-                    className={`flex items-center justify-between px-2.5 py-2 text-xs ${
-                      sess.id === activeSessionId
-                        ? 'bg-[#0F4C81]/[0.06] font-semibold text-[#0F4C81]'
-                        : 'bg-white text-zinc-700 hover:bg-[#F9F9F7]'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveSessionId(sess.id);
-                        setShowHistory(false);
-                        stickToBottomRef.current = true;
-                      }}
-                      className="min-w-0 flex-1 truncate text-left"
-                    >
-                      {sess.title}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteSession(sess.id)}
-                      className="p-1 text-zinc-300 hover:text-rose-500"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </header>
+      <AiTopBar
+        title={activeSession?.title || '新对话 · 拍题讲解'}
+        mode="explain"
+        aiConfig={settings.aiConfig}
+        hasMessages={currentMessages.length > 0}
+        onOpenDrawer={onOpenDrawer}
+        onToggleMode={onToggleMode}
+        onNewChat={handleNewChat}
+        onExportNote={() => void handleExportSessionNote()}
+        onOpenAiSettings={onOpenAiSettings}
+      />
 
       {/* Scrollable Conversation Area */}
       <div className="relative min-h-0 flex-1">
         <div
           ref={scrollAreaRef}
           onScroll={handleChatScroll}
-          className="h-full space-y-3 overflow-y-auto overscroll-contain py-3"
+          className="flex h-full flex-col overflow-y-auto overscroll-contain py-3"
         >
+        {aiConfigError && (
+          <button
+            type="button"
+            onClick={onOpenAiSettings}
+            className="apple-card mb-3 flex w-full shrink-0 items-center justify-between gap-2 rounded-2xl px-3.5 py-2 text-left transition active:scale-[0.99]"
+          >
+            <span className="flex min-w-0 items-center gap-2 text-xs text-zinc-700">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+              <span className="truncate font-medium">尚未填写 AI 接口与 Key</span>
+            </span>
+            <span className="shrink-0 rounded-full bg-zinc-900 px-2.5 py-0.5 text-[10px] font-semibold text-white">
+              去配置
+            </span>
+          </button>
+        )}
+
         {currentMessages.length === 0 && !isStreaming ? (
-          <div className="space-y-4 pt-2">
-            {/* Editorial Minimalist Welcome */}
-            <div className="px-1 text-center">
+          <div className="my-auto space-y-5 px-2 py-6 text-center">
+            <div>
               <div className="text-base font-bold tracking-tight text-zinc-900">
-                拍题、传资料，或直接打字提问
+                {currentSubject?.shortName ?? '考研'} · {currentExplainMeta.label}
               </div>
-              <p className="mt-1 text-[11px] text-zinc-400">
-                支持手写拍照与 PDF / Word / TXT / Markdown 讲义本地解析
+              <p className="mt-1 text-xs text-zinc-400">
+                点下方相机拍题、选图或传 PDF / Word，也可直接提问
               </p>
             </div>
 
-            {/* Clean Monochrome 3-Action Grid */}
-            <div className="grid grid-cols-3 gap-2">
-              <button
-                type="button"
-                onClick={handleTakePhoto}
-                className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-zinc-900 py-3.5 text-white shadow-2xs active:scale-95"
-              >
-                <Camera className="h-4 w-4" />
-                <span className="text-xs font-semibold">拍照讲题</span>
-              </button>
-              <button
-                type="button"
-                onClick={handlePickGallery}
-                className="apple-card flex flex-col items-center justify-center gap-1.5 rounded-2xl py-3.5 text-zinc-800 active:scale-95"
-              >
-                <ImageIcon className="h-4 w-4 text-[#0F4C81]" />
-                <span className="text-xs font-semibold">相册选图</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="apple-card flex flex-col items-center justify-center gap-1.5 rounded-2xl py-3.5 text-zinc-800 active:scale-95"
-              >
-                <Paperclip className="h-4 w-4 text-[#0F4C81]" />
-                <span className="text-xs font-semibold">上传文件</span>
-              </button>
-            </div>
-
-            {/* Quick Prompts Inset List */}
-            <div className="space-y-1.5">
-              <div className="apple-section-label">常用讲解追问话术</div>
-              <div className="apple-card overflow-hidden rounded-2xl divide-y divide-black/[0.05]">
-                {AI_PERSONAS.explain.quickPrompts.map((qp, i) => (
-                  <button
-                    key={i}
-                    type="button"
-                    onClick={() => setInputText(qp)}
-                    className="block w-full px-3.5 py-2.5 text-left text-xs text-zinc-700 transition active:bg-[#F6F6F3]"
-                  >
-                    {qp}
-                  </button>
-                ))}
-              </div>
+            <div className="flex flex-wrap justify-center gap-1.5">
+              {AI_PERSONAS.explain.quickPrompts.slice(0, 3).map((qp, i) => (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => setInputText(qp)}
+                  className="apple-card max-w-full truncate rounded-full px-3 py-1.5 text-[11px] text-zinc-600 transition active:scale-95"
+                >
+                  {qp}
+                </button>
+              ))}
             </div>
           </div>
         ) : (
@@ -1080,67 +916,157 @@ export function AiExplainPage({
         className="hidden"
       />
 
-      {/* Pinned Bottom Composer */}
-      <div className="shrink-0 pt-2 pb-1">
-        <div className="apple-card rounded-2xl p-2">
-        {/* Pending Attachments Preview Strip */}
-        {(pendingAttachments.length > 0 || isParsingFile) && (
-          <div className="no-scrollbar mb-2 flex items-center gap-2 overflow-x-auto pb-1">
-            {pendingAttachments.map((att) =>
-              att.kind === 'image' && att.dataUrl ? (
-                <div key={att.id} className="relative shrink-0">
-                  <img
-                    src={att.dataUrl}
-                    alt={att.name}
-                    onClick={() => setPreviewImage(att.dataUrl ?? null)}
-                    className="h-14 w-14 cursor-pointer rounded-xl border border-black/[0.08] object-cover"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveAttachment(att.id)}
-                    aria-label="移除图片"
-                    className="absolute -right-1.5 -top-1.5 rounded-full bg-zinc-900 p-0.5 text-white"
-                  >
-                    <X className="h-3 w-3" />
-                  </button>
-                </div>
-              ) : (
-                <div
-                  key={att.id}
-                  className="relative flex max-w-[200px] shrink-0 items-center gap-2 rounded-xl border border-black/[0.07] bg-[#F6F6F3] px-2.5 py-1.5 pr-6"
+      {/* Pinned Cherry-Style Rounded Bottom Composer */}
+      <div className="relative shrink-0 pt-2 pb-1">
+        {/* Upward Subject & Explain Mode Popover */}
+        {showModeMenu && (
+          <div className="absolute inset-x-0 bottom-full z-40 mb-2 space-y-2.5 rounded-2xl border border-black/[0.08] bg-white p-3 shadow-lg">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-zinc-900">学科与讲解方式</span>
+              <button
+                type="button"
+                onClick={() => setShowModeMenu(false)}
+                className="p-0.5 text-zinc-400"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {enabledSubjects.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={() => setSubjectId(s.id)}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                    s.id === subjectId
+                      ? 'bg-zinc-900 text-white'
+                      : 'bg-[#F6F6F3] text-zinc-600'
+                  }`}
                 >
-                  <FileText className="h-4 w-4 shrink-0 text-[#0F4C81]" />
-                  <div className="min-w-0">
-                    <div className="truncate text-[11px] font-semibold text-zinc-900">
-                      {att.name}
-                    </div>
-                    <div className="text-[10px] text-zinc-400">
-                      {formatFileSize(att.size)}
-                      {att.pageCount ? ` · ${att.pageCount}页` : ''}
-                      {att.extractedText ? ` · ${att.extractedText.length}字` : ''}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveAttachment(att.id)}
-                    aria-label="移除文件"
-                    className="absolute right-1.5 top-1.5 rounded-full bg-zinc-800 p-0.5 text-white"
-                  >
-                    <X className="h-2.5 w-2.5" />
-                  </button>
-                </div>
-              ),
-            )}
-            {isParsingFile && (
-              <div className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#F6F6F3] px-3 py-2 text-xs text-zinc-600">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0F4C81]" />
-                解析文件中...
-              </div>
-            )}
+                  {s.shortName}
+                </button>
+              ))}
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {EXPLAIN_MODES.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    setExplainMode(m.id);
+                    setShowModeMenu(false);
+                  }}
+                  className={`rounded-xl border px-2 py-1.5 text-center transition ${
+                    m.id === explainMode
+                      ? 'border-[#0F4C81] bg-[#0F4C81]/8 text-[#0F4C81]'
+                      : 'border-black/[0.06] bg-[#F9F9F7] text-zinc-600'
+                  }`}
+                >
+                  <div className="text-[11px] font-semibold">{m.label}</div>
+                  <div className="text-[10px] opacity-70">{m.desc}</div>
+                </button>
+              ))}
+            </div>
           </div>
         )}
 
-        <div className="space-y-1.5">
+        {/* Upward Attachment Menu (+ button) */}
+        {showAttachMenu && (
+          <div className="absolute bottom-full right-0 z-40 mb-2 w-48 space-y-1 rounded-2xl border border-black/[0.08] bg-white p-1.5 shadow-lg">
+            <button
+              type="button"
+              onClick={() => {
+                setShowAttachMenu(false);
+                void handleTakePhoto();
+              }}
+              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-zinc-800 hover:bg-[#F6F6F3]"
+            >
+              <Camera className="h-3.5 w-3.5 text-[#0F4C81]" />
+              拍照讲题
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowAttachMenu(false);
+                void handlePickGallery();
+              }}
+              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-zinc-800 hover:bg-[#F6F6F3]"
+            >
+              <ImageIcon className="h-3.5 w-3.5 text-[#0F4C81]" />
+              相册选图
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setShowAttachMenu(false);
+                fileInputRef.current?.click();
+              }}
+              className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-zinc-800 hover:bg-[#F6F6F3]"
+            >
+              <Paperclip className="h-3.5 w-3.5 text-[#0F4C81]" />
+              上传 PDF / Word / MD
+            </button>
+          </div>
+        )}
+
+        <div className="rounded-[24px] border border-black/[0.08] bg-white px-3.5 pt-2.5 pb-2 shadow-xs">
+          {/* Pending Attachments Preview Strip */}
+          {(pendingAttachments.length > 0 || isParsingFile) && (
+            <div className="no-scrollbar mb-2 flex items-center gap-2 overflow-x-auto pb-1">
+              {pendingAttachments.map((att) =>
+                att.kind === 'image' && att.dataUrl ? (
+                  <div key={att.id} className="relative shrink-0">
+                    <img
+                      src={att.dataUrl}
+                      alt={att.name}
+                      onClick={() => setPreviewImage(att.dataUrl ?? null)}
+                      className="h-14 w-14 cursor-pointer rounded-xl border border-black/[0.08] object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveAttachment(att.id)}
+                      aria-label="移除图片"
+                      className="absolute -right-1.5 -top-1.5 rounded-full bg-zinc-900 p-0.5 text-white"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </div>
+                ) : (
+                  <div
+                    key={att.id}
+                    className="relative flex max-w-[200px] shrink-0 items-center gap-2 rounded-xl border border-black/[0.07] bg-[#F6F6F3] px-2.5 py-1.5 pr-6"
+                  >
+                    <FileText className="h-4 w-4 shrink-0 text-[#0F4C81]" />
+                    <div className="min-w-0">
+                      <div className="truncate text-[11px] font-semibold text-zinc-900">
+                        {att.name}
+                      </div>
+                      <div className="text-[10px] text-zinc-400">
+                        {formatFileSize(att.size)}
+                        {att.pageCount ? ` · ${att.pageCount}页` : ''}
+                        {att.extractedText ? ` · ${att.extractedText.length}字` : ''}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveAttachment(att.id)}
+                      aria-label="移除文件"
+                      className="absolute right-1.5 top-1.5 rounded-full bg-zinc-800 p-0.5 text-white"
+                    >
+                      <X className="h-2.5 w-2.5" />
+                    </button>
+                  </div>
+                ),
+              )}
+              {isParsingFile && (
+                <div className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#F6F6F3] px-3 py-2 text-xs text-zinc-600">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0F4C81]" />
+                  解析文件中...
+                </div>
+              )}
+            </div>
+          )}
+
           <textarea
             rows={2}
             value={inputText}
@@ -1151,65 +1077,94 @@ export function AiExplainPage({
                 void handleSend();
               }
             }}
-            placeholder="打字提问或补充说明（支持拍照 / 传文件后继续追问）..."
-            className="max-h-28 w-full resize-none rounded-xl bg-[#F9F9F7] px-3 py-2 text-xs leading-relaxed text-zinc-900 outline-none focus:bg-white focus:ring-1 focus:ring-[#0F4C81]/25"
+            placeholder="输入消息或拍照提问..."
+            className="max-h-28 w-full resize-none bg-transparent text-xs leading-relaxed text-zinc-900 placeholder:text-zinc-400 outline-none"
           />
 
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1">
+          <div className="mt-1 flex items-center justify-between gap-2">
+            {/* Left Minimalist Icon Row (Subject/Mode + Lightbulb Effort + Quick Camera + File) */}
+            <div className="flex items-center gap-0.5">
               <button
                 type="button"
-                onClick={handleTakePhoto}
-                className="inline-flex items-center gap-1 rounded-full bg-[#F6F6F3] px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 active:bg-zinc-200"
+                onClick={() => {
+                  setShowAttachMenu(false);
+                  setShowModeMenu((v) => !v);
+                }}
+                className={`inline-flex h-8 items-center gap-1 rounded-full px-2 text-[11px] font-semibold transition ${
+                  showModeMenu
+                    ? 'bg-zinc-900 text-white'
+                    : 'text-zinc-600 hover:bg-black/[0.04]'
+                }`}
+                aria-label="切换学科与讲解方式"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5" />
+                <span>{currentSubject?.shortName ?? '科目'}</span>
+              </button>
+
+              <AiEffortChip aiConfig={settings.aiConfig} />
+
+              <button
+                type="button"
+                onClick={() => void handleTakePhoto()}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 hover:bg-black/[0.04] hover:text-[#0F4C81]"
                 aria-label="拍照讲题"
+                title="拍照讲题"
               >
-                <Camera className="h-3.5 w-3.5 text-[#0F4C81]" />
-                拍照
+                <Camera className="h-[17px] w-[17px]" />
               </button>
-              <button
-                type="button"
-                onClick={handlePickGallery}
-                className="inline-flex items-center gap-1 rounded-full bg-[#F6F6F3] px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 active:bg-zinc-200"
-                aria-label="从相册选图"
-              >
-                <ImageIcon className="h-3.5 w-3.5 text-[#0F4C81]" />
-                图片
-              </button>
+
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1 rounded-full bg-[#F6F6F3] px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 active:bg-zinc-200"
-                aria-label="上传文档文件"
+                className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 hover:bg-black/[0.04] hover:text-[#0F4C81]"
+                aria-label="上传文件"
+                title="上传 PDF / Word / MD"
               >
-                <Paperclip className="h-3.5 w-3.5 text-[#0F4C81]" />
-                文件
+                <Paperclip className="h-[17px] w-[17px]" />
               </button>
             </div>
 
-            {isStreaming ? (
+            {/* Right Actions (+ menu & circular ↑ send) */}
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => abortRef.current?.abort()}
-                className="inline-flex items-center gap-1 rounded-full bg-rose-500 px-3.5 py-1.5 text-xs font-semibold text-white"
-                aria-label="停止生成"
+                onClick={() => {
+                  setShowModeMenu(false);
+                  setShowAttachMenu((v) => !v);
+                }}
+                className={`flex h-8 w-8 items-center justify-center rounded-full transition ${
+                  showAttachMenu
+                    ? 'bg-zinc-900 text-white'
+                    : 'text-zinc-500 hover:bg-black/[0.04]'
+                }`}
+                aria-label="更多附件选项"
+                title="相册 / 拍照 / 文件"
               >
-                <Square className="h-3 w-3 fill-current" />
-                停止
+                <Plus className="h-[18px] w-[18px]" />
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void handleSend()}
-                disabled={(!inputText.trim() && pendingAttachments.length === 0) || isParsingFile}
-                className="inline-flex items-center gap-1 rounded-full bg-zinc-900 px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-35"
-                aria-label="发送讲解请求"
-              >
-                <Send className="h-3.5 w-3.5" />
-                发送
-              </button>
-            )}
+
+              {isStreaming ? (
+                <button
+                  type="button"
+                  onClick={() => abortRef.current?.abort()}
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-rose-500 text-white active:scale-95"
+                  aria-label="停止生成"
+                >
+                  <Square className="h-3 w-3 fill-current" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void handleSend()}
+                  disabled={(!inputText.trim() && pendingAttachments.length === 0) || isParsingFile}
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-900 text-white transition active:scale-95 disabled:bg-zinc-200 disabled:text-zinc-400"
+                  aria-label="发送讲解请求"
+                >
+                  <ArrowUp className="h-4 w-4" />
+                </button>
+              )}
+            </div>
           </div>
-        </div>
         </div>
       </div>
 

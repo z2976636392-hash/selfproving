@@ -1,23 +1,22 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowDown,
+  ArrowUp,
   BookmarkPlus,
   Camera,
   Copy,
   FileDown,
-  History,
-  MessageSquarePlus,
+  GraduationCap,
+  Plus,
   RotateCcw,
-  Send,
-  Settings,
   Square,
-  Trash2,
   X,
 } from 'lucide-react';
 import { db } from '../db/database';
 import { getTodayDateKey } from '../db/seedData';
-import { AiModelControls } from '../components/AiModelControls';
+import { AiEffortChip } from '../components/AiModelControls';
+import { AiTopBar } from '../components/ai/AiTopBar';
 import { MarkdownMath } from '../components/MarkdownMath';
 import type {
   AiDraftPayload,
@@ -56,10 +55,15 @@ interface AiTutorPageProps {
   focusSessions: FocusSession[];
   chatSessions: ChatSession[];
   chatMessages: ChatMessage[];
+  personaId: AiPersonaId;
+  onChangePersonaId: (id: AiPersonaId) => void;
+  activeSessionId: string | null;
+  onSelectSessionId: (id: string | null) => void;
   pendingDraft: AiDraftPayload | null;
   onConsumeDraft: () => void;
+  onOpenDrawer: () => void;
+  onToggleMode: () => void;
   onOpenAiSettings: () => void;
-  modeSwitcher?: ReactNode;
 }
 
 const PERSONA_ORDER: AiPersonaId[] = ['math2', 'english2', 'mech', 'planner'];
@@ -79,14 +83,17 @@ export function AiTutorPage({
   focusSessions,
   chatSessions,
   chatMessages,
+  personaId,
+  onChangePersonaId,
+  activeSessionId,
+  onSelectSessionId,
   pendingDraft,
   onConsumeDraft,
+  onOpenDrawer,
+  onToggleMode,
   onOpenAiSettings,
-  modeSwitcher,
 }: AiTutorPageProps) {
-  const [personaId, setPersonaId] = useState<AiPersonaId>('math2');
-  const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
-  const [showHistory, setShowHistory] = useState(false);
+  const [showPersonaMenu, setShowPersonaMenu] = useState(false);
   const [inputText, setInputText] = useState('');
   const [attachedImage, setAttachedImage] = useState<string | undefined>(undefined);
   const [isStreaming, setIsStreaming] = useState(false);
@@ -125,12 +132,12 @@ export function AiTutorPage({
 
   useEffect(() => {
     if (!pendingDraft) return;
-    setPersonaId(pendingDraft.personaId);
-    setActiveSessionId(null);
+    onChangePersonaId(pendingDraft.personaId);
+    onSelectSessionId(null);
     setInputText(pendingDraft.prompt);
     setAttachedImage(pendingDraft.imageDataUrl);
     onConsumeDraft();
-  }, [pendingDraft, onConsumeDraft]);
+  }, [pendingDraft, onConsumeDraft, onChangePersonaId, onSelectSessionId]);
 
   useEffect(() => {
     if (stickToBottomRef.current) {
@@ -206,7 +213,7 @@ export function AiTutorPage({
         createdAt: now,
         updatedAt: now,
       });
-      setActiveSessionId(sessionId);
+      onSelectSessionId(sessionId);
     } else {
       await db.chatSessions.update(sessionId, { updatedAt: now });
     }
@@ -343,16 +350,6 @@ export function AiTutorPage({
     showToast('已收录到错题本');
   };
 
-  const handleDeleteSession = async (sessionId: string) => {
-    await db.transaction('rw', [db.chatSessions, db.chatMessages], async () => {
-      await db.chatMessages.where('sessionId').equals(sessionId).delete();
-      await db.chatSessions.delete(sessionId);
-    });
-    if (activeSessionId === sessionId) {
-      setActiveSessionId(null);
-    }
-  };
-
   const handleRegenerateMessage = async (assistantMsg: ChatMessage, idx: number) => {
     if (isStreaming || !activeSessionId) return;
     const err = validateAiConfig(settings.aiConfig);
@@ -476,200 +473,79 @@ export function AiTutorPage({
   };
 
   const hasConversation = currentMessages.length > 0 || isStreaming;
+  const activeSession = sortedSessions.find((s) => s.id === activeSessionId);
+
+  const handleNewChat = () => {
+    onSelectSessionId(null);
+    setErrorMsg(null);
+    setShowScrollBottom(false);
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* Minimalist Persistent Top Toolbar */}
-      <header className="relative z-30 shrink-0 space-y-2 border-b border-black/[0.06] bg-[#F6F6F3] pb-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            {modeSwitcher ?? (
-              <h1 className="text-sm font-bold text-zinc-900">{currentPersona.name}</h1>
-            )}
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            {currentMessages.length > 0 && (
-              <button
-                type="button"
-                onClick={() => void handleExportSessionNote()}
-                className="inline-flex items-center gap-1 rounded-xl border border-black/[0.07] bg-white px-2 py-1 text-[11px] font-medium text-zinc-600"
-                title="导出整段对话为 Markdown 笔记"
-              >
-                <FileDown className="h-3.5 w-3.5" />
-                笔记
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() => setShowHistory((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-xl border border-black/[0.07] bg-white px-2 py-1 text-[11px] font-medium text-zinc-600"
-            >
-              <History className="h-3.5 w-3.5" />
-              历史
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveSessionId(null);
-                setErrorMsg(null);
-                setShowScrollBottom(false);
-              }}
-              className="inline-flex items-center gap-1 rounded-xl bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-white"
-            >
-              <MessageSquarePlus className="h-3.5 w-3.5" />
-              新对话
-            </button>
-          </div>
-        </div>
-
-        {/* Persona Pills (compact minimalist row) */}
-        <div className="grid grid-cols-4 gap-1.5">
-          {PERSONA_ORDER.map((pid) => {
-            const p = AI_PERSONAS[pid];
-            const active = pid === personaId;
-            return (
-              <button
-                key={pid}
-                type="button"
-                onClick={() => {
-                  setPersonaId(pid);
-                  setActiveSessionId(null);
-                  setShowScrollBottom(false);
-                }}
-                className={`rounded-full py-1 text-[11px] font-semibold transition ${
-                  active
-                    ? 'bg-zinc-900 text-white'
-                    : 'bg-white text-zinc-600 ring-1 ring-black/[0.07]'
-                }`}
-              >
-                {p.shortName}
-              </button>
-            );
-          })}
-        </div>
-
-        <AiModelControls
-          aiConfig={settings.aiConfig}
-          onOpenAiSettings={onOpenAiSettings}
-        />
-
-        {/* Unconfigured API Banner */}
-        {aiConfigError && (
-          <button
-            type="button"
-            onClick={onOpenAiSettings}
-            className="apple-card flex w-full items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left transition active:scale-[0.99]"
-          >
-            <div className="flex min-w-0 items-center gap-2">
-              <AlertCircle className="h-4 w-4 shrink-0 text-amber-500" />
-              <div className="min-w-0">
-                <div className="truncate text-xs font-semibold text-zinc-900">
-                  尚未填写 AI 接口地址与 API Key
-                </div>
-                <div className="truncate text-[10px] text-zinc-400">
-                  点此前往「我的 → AI 助教接口」填入兼容接口
-                </div>
-              </div>
-            </div>
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-zinc-900 px-2.5 py-1 text-[10px] font-semibold text-white">
-              <Settings className="h-3 w-3" />
-              去配置
-            </span>
-          </button>
-        )}
-
-        {/* Floating Session History Drawer */}
-        {showHistory && (
-          <div className="absolute inset-x-0 top-full z-40 mt-1.5 space-y-2 rounded-2xl border border-black/[0.08] bg-white p-3 shadow-lg">
-            <div className="flex items-center justify-between text-xs font-bold text-zinc-900">
-              <span>本地对话历史（{sortedSessions.length}）</span>
-              <button type="button" onClick={() => setShowHistory(false)}>
-                <X className="h-4 w-4 text-zinc-400" />
-              </button>
-            </div>
-            {sortedSessions.length === 0 ? (
-              <div className="rounded-xl bg-[#F6F6F3] py-3 text-center text-xs text-zinc-400">
-                暂无历史对话
-              </div>
-            ) : (
-              <div className="max-h-52 divide-y divide-black/[0.04] overflow-y-auto rounded-xl border border-black/[0.05]">
-                {sortedSessions.map((sess) => (
-                  <div
-                    key={sess.id}
-                    className={`flex items-center justify-between px-2.5 py-2 text-xs ${
-                      sess.id === activeSessionId
-                        ? 'bg-[#0F4C81]/[0.06] font-semibold text-[#0F4C81]'
-                        : 'bg-white text-zinc-700 hover:bg-[#F9F9F7]'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveSessionId(sess.id);
-                        setPersonaId(sess.personaId);
-                        setShowHistory(false);
-                        stickToBottomRef.current = true;
-                      }}
-                      className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-                    >
-                      <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-600">
-                        {AI_PERSONAS[sess.personaId]?.shortName ?? 'AI'}
-                      </span>
-                      <span className="truncate">{sess.title}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteSession(sess.id)}
-                      className="p-1 text-zinc-300 hover:text-rose-500"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        )}
-      </header>
+      <AiTopBar
+        title={activeSession?.title || `新对话 · ${currentPersona.shortName}助教`}
+        mode="tutor"
+        aiConfig={settings.aiConfig}
+        hasMessages={currentMessages.length > 0}
+        onOpenDrawer={onOpenDrawer}
+        onToggleMode={onToggleMode}
+        onNewChat={handleNewChat}
+        onExportNote={() => void handleExportSessionNote()}
+        onOpenAiSettings={onOpenAiSettings}
+      />
 
       {/* Scrollable Chat Messages Area */}
       <div className="relative min-h-0 flex-1">
         <div
           ref={scrollAreaRef}
           onScroll={handleChatScroll}
-          className="h-full space-y-3 overflow-y-auto overscroll-contain py-3"
+          className="flex h-full flex-col overflow-y-auto overscroll-contain py-3"
         >
+        {aiConfigError && (
+          <button
+            type="button"
+            onClick={onOpenAiSettings}
+            className="apple-card mb-3 flex w-full shrink-0 items-center justify-between gap-2 rounded-2xl px-3.5 py-2 text-left transition active:scale-[0.99]"
+          >
+            <span className="flex min-w-0 items-center gap-2 text-xs text-zinc-700">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+              <span className="truncate font-medium">尚未填写 AI 接口与 Key</span>
+            </span>
+            <span className="shrink-0 rounded-full bg-zinc-900 px-2.5 py-0.5 text-[10px] font-semibold text-white">
+              去配置
+            </span>
+          </button>
+        )}
+
         {currentMessages.length === 0 && !isStreaming ? (
-          <div className="space-y-4 pt-2">
-            <div className="px-1 text-center">
+          <div className="my-auto space-y-5 px-2 py-6 text-center">
+            <div>
               <div className="text-base font-bold tracking-tight text-zinc-900">
                 {currentPersona.name}
               </div>
-              <p className="mt-1 text-[11px] text-zinc-400">
+              <p className="mt-1 text-xs text-zinc-400">
                 {currentPersona.description}
               </p>
             </div>
 
-            <div className="space-y-1.5">
-              <div className="apple-section-label">快捷提问（点击发送或填入）</div>
-              <div className="apple-card overflow-hidden rounded-2xl divide-y divide-black/[0.05]">
-                {currentPersona.quickPrompts.map((qp, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => {
-                      if (aiConfigError) {
-                        setInputText(qp);
-                      } else {
-                        void handleSend(qp);
-                      }
-                    }}
-                    className="block w-full px-3.5 py-2.5 text-left text-xs text-zinc-700 transition active:bg-[#F6F6F3]"
-                  >
-                    {qp}
-                  </button>
-                ))}
-              </div>
+            <div className="flex flex-wrap justify-center gap-1.5">
+              {currentPersona.quickPrompts.slice(0, 3).map((qp, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => {
+                    if (aiConfigError) {
+                      setInputText(qp);
+                    } else {
+                      void handleSend(qp);
+                    }
+                  }}
+                  className="apple-card max-w-full truncate rounded-full px-3 py-1.5 text-[11px] text-zinc-600 transition active:scale-95"
+                >
+                  {qp}
+                </button>
+              ))}
             </div>
           </div>
         ) : (
@@ -813,47 +689,76 @@ export function AiTutorPage({
         )}
       </div>
 
-      {/* Pinned Bottom Composer Bar */}
-      <div className="shrink-0 pt-2 pb-1">
-        <div className="apple-card rounded-2xl p-2">
-        {attachedImage && (
-          <div className="relative mb-2 inline-block">
-            <img
-              src={attachedImage}
-              alt="待发送图片"
-              className="h-16 rounded-xl border border-black/[0.08] object-cover"
-            />
-            <button
-              type="button"
-              onClick={() => setAttachedImage(undefined)}
-              className="absolute -right-1.5 -top-1.5 rounded-full bg-zinc-900 p-0.5 text-white"
-            >
-              <X className="h-3 w-3" />
-            </button>
+      {/* Pinned Cherry-Style Rounded Bottom Composer Bar */}
+      <div className="relative shrink-0 pt-2 pb-1">
+        {showPersonaMenu && (
+          <div className="absolute inset-x-0 bottom-full z-40 mb-2 space-y-2 rounded-2xl border border-black/[0.08] bg-white p-3 shadow-lg">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold text-zinc-900">切换学科助教</span>
+              <button
+                type="button"
+                onClick={() => setShowPersonaMenu(false)}
+                className="p-0.5 text-zinc-400"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {PERSONA_ORDER.map((pid) => {
+                const p = AI_PERSONAS[pid];
+                const active = pid === personaId;
+                return (
+                  <button
+                    key={pid}
+                    type="button"
+                    onClick={() => {
+                      onChangePersonaId(pid);
+                      onSelectSessionId(null);
+                      setShowScrollBottom(false);
+                      setShowPersonaMenu(false);
+                    }}
+                    className={`rounded-xl border px-3 py-2 text-left transition ${
+                      active
+                        ? 'border-zinc-900 bg-zinc-900 text-white'
+                        : 'border-black/[0.06] bg-[#F9F9F7] text-zinc-700'
+                    }`}
+                  >
+                    <div className="text-xs font-semibold">{p.name}</div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         )}
 
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/*"
-          onChange={handleFileChange}
-          className="hidden"
-        />
+        <div className="rounded-[24px] border border-black/[0.08] bg-white px-3.5 pt-2.5 pb-2 shadow-xs">
+          {attachedImage && (
+            <div className="relative mb-2 inline-block">
+              <img
+                src={attachedImage}
+                alt="待发送图片"
+                className="h-16 rounded-xl border border-black/[0.08] object-cover"
+              />
+              <button
+                type="button"
+                onClick={() => setAttachedImage(undefined)}
+                className="absolute -right-1.5 -top-1.5 rounded-full bg-zinc-900 p-0.5 text-white"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </div>
+          )}
 
-        <div className="flex items-end gap-2">
-          <button
-            type="button"
-            onClick={handleAttachPhoto}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F6F6F3] text-zinc-600 active:bg-zinc-200"
-            aria-label="附带题目图片"
-            title="附带题目图片（需所选模型支持识图）"
-          >
-            <Camera className="h-4 w-4 text-[#0F4C81]" />
-          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            onChange={handleFileChange}
+            className="hidden"
+          />
 
           <textarea
-            rows={1}
+            rows={2}
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             onKeyDown={(e) => {
@@ -862,31 +767,74 @@ export function AiTutorPage({
                 void handleSend();
               }
             }}
-            placeholder={`向${currentPersona.shortName}助教提问（支持粘贴题目或附带图片）...`}
-            className="max-h-28 min-h-[32px] flex-1 resize-none bg-transparent px-1 py-1.5 text-xs text-zinc-900 outline-none"
+            placeholder={`向${currentPersona.shortName}助教提问...`}
+            className="max-h-28 w-full resize-none bg-transparent text-xs leading-relaxed text-zinc-900 placeholder:text-zinc-400 outline-none"
           />
 
-          {isStreaming ? (
-            <button
-              type="button"
-              onClick={handleStopStream}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-500 text-white"
-              aria-label="停止生成"
-            >
-              <Square className="h-3 w-3 fill-current" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => void handleSend()}
-              disabled={!inputText.trim() && !attachedImage}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-white disabled:opacity-35"
-              aria-label="发送消息"
-            >
-              <Send className="h-3.5 w-3.5" />
-            </button>
-          )}
-        </div>
+          <div className="mt-1 flex items-center justify-between gap-2">
+            {/* Left Minimalist Icon Row */}
+            <div className="flex items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => setShowPersonaMenu((v) => !v)}
+                className={`inline-flex h-8 items-center gap-1 rounded-full px-2 text-[11px] font-semibold transition ${
+                  showPersonaMenu
+                    ? 'bg-zinc-900 text-white'
+                    : 'text-zinc-600 hover:bg-black/[0.04]'
+                }`}
+                aria-label="切换学科助教"
+              >
+                <GraduationCap className="h-3.5 w-3.5" />
+                <span>{currentPersona.shortName}</span>
+              </button>
+
+              <AiEffortChip aiConfig={settings.aiConfig} />
+
+              <button
+                type="button"
+                onClick={handleAttachPhoto}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 hover:bg-black/[0.04] hover:text-[#0F4C81]"
+                aria-label="附带题目图片"
+                title="附带题目图片"
+              >
+                <Camera className="h-[17px] w-[17px]" />
+              </button>
+            </div>
+
+            {/* Right Actions (+ & circular ↑ send) */}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleAttachPhoto}
+                className="flex h-8 w-8 items-center justify-center rounded-full text-zinc-500 hover:bg-black/[0.04]"
+                aria-label="添加图片"
+                title="添加图片"
+              >
+                <Plus className="h-[18px] w-[18px]" />
+              </button>
+
+              {isStreaming ? (
+                <button
+                  type="button"
+                  onClick={handleStopStream}
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-rose-500 text-white active:scale-95"
+                  aria-label="停止生成"
+                >
+                  <Square className="h-3 w-3 fill-current" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void handleSend()}
+                  disabled={!inputText.trim() && !attachedImage}
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-900 text-white transition active:scale-95 disabled:bg-zinc-200 disabled:text-zinc-400"
+                  aria-label="发送消息"
+                >
+                  <ArrowUp className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </div>
