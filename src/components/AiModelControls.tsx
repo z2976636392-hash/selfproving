@@ -4,6 +4,8 @@ import {
   Check,
   ChevronDown,
   Cpu,
+  PlugZap,
+  Plus,
   RefreshCw,
   Search,
   X,
@@ -11,6 +13,11 @@ import {
 import { db } from '../db/database';
 import type { AiConfig, ReasoningEffort } from '../types/models';
 import { fetchAvailableModels } from '../utils/aiClient';
+import {
+  getAiEndpointState,
+  patchActiveAiEndpoint,
+  switchActiveAiEndpoint,
+} from '../utils/aiEndpoints';
 
 interface AiModelControlsProps {
   aiConfig: AiConfig;
@@ -33,11 +40,16 @@ export function AiModelControls({
   aiConfig,
   onOpenAiSettings,
 }: AiModelControlsProps) {
-  const [openPanel, setOpenPanel] = useState<'none' | 'model' | 'effort'>('none');
+  const [openPanel, setOpenPanel] = useState<'none' | 'endpoint' | 'model' | 'effort'>('none');
   const [search, setSearch] = useState('');
   const [customModel, setCustomModel] = useState('');
   const [loadingModels, setLoadingModels] = useState(false);
   const [fetchErr, setFetchErr] = useState<string | null>(null);
+
+  const { endpoints, activeEndpoint, activeEndpointId } = useMemo(
+    () => getAiEndpointState(aiConfig),
+    [aiConfig],
+  );
 
   const currentEffort: ReasoningEffort = aiConfig.reasoningEffort ?? 'auto';
   const currentEffortMeta =
@@ -51,13 +63,12 @@ export function AiModelControls({
     return models.filter((m) => m.toLowerCase().includes(kw));
   }, [models, search]);
 
-  const updateAiConfig = async (patch: Partial<AiConfig>) => {
-    await db.settings.update('main', {
-      aiConfig: {
-        ...aiConfig,
-        ...patch,
-      },
-    });
+  const handleSelectEndpoint = async (endpointId: string) => {
+    const nextConfig = switchActiveAiEndpoint(aiConfig, endpointId);
+    await db.settings.update('main', { aiConfig: nextConfig });
+    setFetchErr(null);
+    setSearch('');
+    setOpenPanel('none');
   };
 
   const handleRefreshModels = async () => {
@@ -69,10 +80,11 @@ export function AiModelControls({
     setFetchErr(null);
     try {
       const fetched = await fetchAvailableModels(aiConfig.baseUrl, aiConfig.apiKey);
-      await updateAiConfig({
+      const nextConfig = patchActiveAiEndpoint(aiConfig, {
         availableModels: fetched,
         model: aiConfig.model.trim() || fetched[0] || '',
       });
+      await db.settings.update('main', { aiConfig: nextConfig });
     } catch (err) {
       setFetchErr((err as Error)?.message || '拉取模型列表失败');
     } finally {
@@ -83,32 +95,59 @@ export function AiModelControls({
   const handleSelectModel = async (modelId: string) => {
     const trimmed = modelId.trim();
     if (!trimmed) return;
-    await updateAiConfig({ model: trimmed });
+    const nextConfig = patchActiveAiEndpoint(aiConfig, { model: trimmed });
+    await db.settings.update('main', { aiConfig: nextConfig });
     setCustomModel('');
     setOpenPanel('none');
   };
 
   const handleSelectEffort = async (effort: ReasoningEffort) => {
-    await updateAiConfig({ reasoningEffort: effort });
+    const nextConfig = patchActiveAiEndpoint(aiConfig, { reasoningEffort: effort });
+    await db.settings.update('main', { aiConfig: nextConfig });
     setOpenPanel('none');
   };
 
   return (
-    <div className="space-y-2">
-      {/* Compact Dual Selector Row */}
+    <div className="relative">
+      {/* Compact Triple Selector Row: Endpoint + Model + Reasoning Effort */}
       <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() =>
+            setOpenPanel((p) => (p === 'endpoint' ? 'none' : 'endpoint'))
+          }
+          title={activeEndpoint ? `当前端口：${activeEndpoint.name}` : '切换 API 端口'}
+          className={`inline-flex max-w-[34%] shrink-0 items-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition ${
+            openPanel === 'endpoint'
+              ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
+              : endpoints.length > 1
+                ? 'border-emerald-200 bg-emerald-50/60 text-emerald-800'
+                : 'border-slate-200/90 bg-white text-slate-600'
+          }`}
+        >
+          <PlugZap className="h-3.5 w-3.5 shrink-0" />
+          <span className="truncate">
+            {activeEndpoint?.name || '端口'}
+          </span>
+          <ChevronDown
+            className={`h-3 w-3 shrink-0 opacity-70 transition ${
+              openPanel === 'endpoint' ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
+
         <button
           type="button"
           onClick={() =>
             setOpenPanel((p) => (p === 'model' ? 'none' : 'model'))
           }
-          className={`flex min-w-0 flex-1 items-center justify-between gap-1.5 rounded-xl border px-2.5 py-1.5 text-left text-[11px] transition ${
+          className={`flex min-w-0 flex-1 items-center justify-between gap-1 rounded-xl border px-2.5 py-1.5 text-left text-[11px] transition ${
             openPanel === 'model'
               ? 'border-[#0F4C81] bg-sky-50 text-[#0F4C81]'
               : 'border-slate-200/90 bg-white text-slate-700'
           }`}
         >
-          <span className="flex min-w-0 items-center gap-1.5">
+          <span className="flex min-w-0 items-center gap-1">
             <Cpu className="h-3.5 w-3.5 shrink-0 text-[#0F4C81]" />
             <span className="truncate font-semibold">
               {aiConfig.model.trim() || '未选模型'}
@@ -126,14 +165,14 @@ export function AiModelControls({
           onClick={() =>
             setOpenPanel((p) => (p === 'effort' ? 'none' : 'effort'))
           }
-          className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition ${
+          className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition ${
             openPanel === 'effort' || currentEffort !== 'auto'
               ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
               : 'border-slate-200/90 bg-white text-slate-600'
           }`}
         >
           <Brain className="h-3.5 w-3.5 shrink-0" />
-          思考：{currentEffortMeta.shortLabel}
+          {currentEffortMeta.shortLabel}
           <ChevronDown
             className={`h-3 w-3 shrink-0 opacity-70 transition ${
               openPanel === 'effort' ? 'rotate-180' : ''
@@ -142,14 +181,81 @@ export function AiModelControls({
         </button>
       </div>
 
-      {/* Model Picker Dropdown Panel */}
-      {openPanel === 'model' && (
-        <div className="space-y-2 rounded-2xl border border-sky-200 bg-white p-3 shadow-md">
+      {/* Floating Endpoint Switcher Panel */}
+      {openPanel === 'endpoint' && (
+        <div className="absolute inset-x-0 top-full z-40 mt-1.5 space-y-2 rounded-2xl border border-emerald-200 bg-white p-3 shadow-lg">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-slate-800">
+              切换 API 端口{endpoints.length > 0 ? `（共 ${endpoints.length} 个）` : ''}
+            </span>
+            <button
+              type="button"
+              onClick={() => setOpenPanel('none')}
+              className="p-0.5 text-slate-400"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {endpoints.length > 0 ? (
+            <div className="max-h-52 space-y-1.5 overflow-y-auto pr-0.5">
+              {endpoints.map((ep) => {
+                const selected = ep.id === activeEndpointId;
+                return (
+                  <button
+                    key={ep.id}
+                    type="button"
+                    onClick={() => void handleSelectEndpoint(ep.id)}
+                    className={`flex w-full items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left transition ${
+                      selected
+                        ? 'border-emerald-300 bg-emerald-50/80 text-emerald-900'
+                        : 'border-slate-100 bg-slate-50/60 text-slate-700 hover:bg-slate-100/70'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-xs font-bold">{ep.name}</div>
+                      <div className="mt-0.5 truncate text-[10px] text-slate-500">
+                        {ep.baseUrl || '未填地址'}
+                        {ep.model ? ` · ${ep.model}` : ''}
+                      </div>
+                    </div>
+                    {selected && (
+                      <Check className="h-4 w-4 shrink-0 text-emerald-600" />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rounded-xl bg-slate-50 py-3 text-center text-[11px] text-slate-400">
+              尚未添加任何 API 端口，请前往设置页添加
+            </div>
+          )}
+
+          {onOpenAiSettings && (
+            <button
+              type="button"
+              onClick={() => {
+                setOpenPanel('none');
+                onOpenAiSettings();
+              }}
+              className="flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-[#0F4C81]/40 bg-sky-50/60 py-1.5 text-xs font-semibold text-[#0F4C81]"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              管理 / 新增更多 API 端口
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Floating Model Picker Panel */}
+      {openPanel === 'model' && (
+        <div className="absolute inset-x-0 top-full z-40 mt-1.5 space-y-2 rounded-2xl border border-sky-200 bg-white p-3 shadow-lg">
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate text-xs font-bold text-slate-800">
               切换模型{models.length > 0 ? `（共 ${models.length} 个）` : ''}
             </span>
-            <div className="flex items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
                 disabled={loadingModels}
@@ -177,7 +283,10 @@ export function AiModelControls({
               {onOpenAiSettings && (
                 <button
                   type="button"
-                  onClick={onOpenAiSettings}
+                  onClick={() => {
+                    setOpenPanel('none');
+                    onOpenAiSettings();
+                  }}
                   className="shrink-0 font-bold underline"
                 >
                   去设置
@@ -223,7 +332,7 @@ export function AiModelControls({
           ) : (
             <div className="rounded-xl bg-slate-50 py-3 text-center text-[11px] text-slate-400">
               {models.length === 0
-                ? '点击右上角「刷新列表」自动拉取中转站全部模型，或在下方手动输入'
+                ? '点击右上角「刷新列表」自动拉取当前端口全部模型，或在下方手动输入'
                 : '没有匹配的模型名称'}
             </div>
           )}
@@ -254,9 +363,9 @@ export function AiModelControls({
         </div>
       )}
 
-      {/* Reasoning Effort Picker Panel */}
+      {/* Floating Reasoning Effort Picker Panel */}
       {openPanel === 'effort' && (
-        <div className="space-y-2 rounded-2xl border border-indigo-200 bg-white p-3 shadow-md">
+        <div className="absolute inset-x-0 top-full z-40 mt-1.5 space-y-2 rounded-2xl border border-indigo-200 bg-white p-3 shadow-lg">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-800">
               思考强度（Reasoning Effort）
