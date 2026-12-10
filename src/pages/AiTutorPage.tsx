@@ -17,6 +17,8 @@ import { db } from '../db/database';
 import { getTodayDateKey } from '../db/seedData';
 import { AiEffortChip } from '../components/AiModelControls';
 import { AiTopBar } from '../components/ai/AiTopBar';
+import { ThinkingProgressCard } from '../components/ai/ThinkingProgressCard';
+import { useThrottledAiStream } from '../components/ai/useThrottledAiStream';
 import { MarkdownMath } from '../components/MarkdownMath';
 import type {
   AiDraftPayload,
@@ -101,9 +103,19 @@ export function AiTutorPage({
   });
   const [inputText, setInputText] = useState('');
   const [attachedImage, setAttachedImage] = useState<string | undefined>(undefined);
-  const [isStreaming, setIsStreaming] = useState(false);
-  const [streamingContent, setStreamingContent] = useState('');
-  const [streamingReasoning, setStreamingReasoning] = useState('');
+  const {
+    isStreaming,
+    streamingContent,
+    streamingReasoning,
+    streamStage,
+    streamStartedAt,
+    setStreamStage,
+    beginStream,
+    endStream,
+    flushStream,
+    updateStreamingContent,
+    updateStreamingReasoning,
+  } = useThrottledAiStream();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
 
@@ -250,9 +262,7 @@ export function AiTutorPage({
     setAttachedImage(undefined);
     stickToBottomRef.current = true;
     setShowScrollBottom(false);
-    setIsStreaming(true);
-    setStreamingContent('');
-    setStreamingReasoning('');
+    beginStream();
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -283,12 +293,13 @@ export function AiTutorPage({
         signal: controller.signal,
         onDelta: (_delta, acc) => {
           finalText = acc;
-          setStreamingContent(acc);
+          updateStreamingContent(acc);
         },
         onReasoningDelta: (_delta, accR) => {
           finalReasoning = accR;
-          setStreamingReasoning(accR);
+          updateStreamingReasoning(accR);
         },
+        onStageChange: setStreamStage,
       });
       finalText = result.content || finalText;
       finalReasoning = result.reasoning || finalReasoning;
@@ -297,7 +308,7 @@ export function AiTutorPage({
         setErrorMsg((err as Error)?.message || '请求失败，请检查 AI 接口配置');
       }
     } finally {
-      setIsStreaming(false);
+      flushStream();
       abortRef.current = null;
       if (finalText.trim()) {
         await db.chatMessages.add({
@@ -310,8 +321,7 @@ export function AiTutorPage({
         });
         await db.chatSessions.update(sessionId, { updatedAt: Date.now() });
       }
-      setStreamingContent('');
-      setStreamingReasoning('');
+      endStream();
     }
   };
 
@@ -369,9 +379,7 @@ export function AiTutorPage({
     setErrorMsg(null);
     stickToBottomRef.current = true;
     setShowScrollBottom(false);
-    setIsStreaming(true);
-    setStreamingContent('');
-    setStreamingReasoning('');
+    beginStream();
 
     const controller = new AbortController();
     abortRef.current = controller;
@@ -405,12 +413,13 @@ export function AiTutorPage({
         signal: controller.signal,
         onDelta: (_delta, acc) => {
           finalText = acc;
-          setStreamingContent(acc);
+          updateStreamingContent(acc);
         },
         onReasoningDelta: (_delta, accR) => {
           finalReasoning = accR;
-          setStreamingReasoning(accR);
+          updateStreamingReasoning(accR);
         },
+        onStageChange: setStreamStage,
       });
       finalText = result.content || finalText;
       finalReasoning = result.reasoning || finalReasoning;
@@ -419,7 +428,7 @@ export function AiTutorPage({
         setErrorMsg((e as Error)?.message || '重新生成失败，请检查 AI 接口配置');
       }
     } finally {
-      setIsStreaming(false);
+      flushStream();
       abortRef.current = null;
       if (finalText.trim()) {
         await db.chatMessages.add({
@@ -432,8 +441,7 @@ export function AiTutorPage({
         });
         await db.chatSessions.update(activeSessionId, { updatedAt: Date.now() });
       }
-      setStreamingContent('');
-      setStreamingReasoning('');
+      endStream();
     }
   };
 
@@ -580,16 +588,7 @@ export function AiTutorPage({
                     </div>
                   ) : (
                     <>
-                      {msg.reasoning && (
-                        <details className="mb-2 rounded-xl bg-[#F6F6F3] px-2.5 py-1.5 text-[11px] text-zinc-600">
-                          <summary className="cursor-pointer font-semibold text-zinc-700">
-                            查看思考过程（{msg.reasoning.length} 字）
-                          </summary>
-                          <div className="mt-1.5 whitespace-pre-wrap border-t border-black/[0.06] pt-1.5 text-[11px] leading-relaxed text-zinc-500">
-                            {msg.reasoning}
-                          </div>
-                        </details>
-                      )}
+                      {msg.reasoning && <ThinkingProgressCard reasoning={msg.reasoning} />}
                       <MarkdownMath content={msg.content} className="text-xs" />
                       <div className="mt-2.5 flex flex-wrap items-center gap-2.5 border-t border-black/[0.05] pt-2 text-[11px] text-zinc-400">
                         <button
@@ -646,20 +645,15 @@ export function AiTutorPage({
             {isStreaming && (
               <div className="flex justify-start">
                 <div className="apple-card min-w-0 max-w-[92%] overflow-x-hidden rounded-2xl rounded-bl-sm px-3.5 py-2.5 text-zinc-900">
-                  {streamingReasoning && (
-                    <div className="mb-2 rounded-xl bg-[#F6F6F3] px-2.5 py-1.5 text-[11px] text-zinc-600">
-                      <div className="font-semibold text-zinc-700">深度思考中...</div>
-                      <div className="mt-1 max-h-24 overflow-y-auto whitespace-pre-wrap text-zinc-500">
-                        {streamingReasoning}
-                      </div>
-                    </div>
-                  )}
-                  {streamingContent ? (
+                  <ThinkingProgressCard
+                    reasoning={streamingReasoning}
+                    isStreaming
+                    stage={streamStage}
+                    hasContent={Boolean(streamingContent.trim())}
+                    startedAt={streamStartedAt}
+                  />
+                  {streamingContent && (
                     <MarkdownMath content={streamingContent} className="text-xs" />
-                  ) : (
-                    <span className="text-xs text-zinc-400">
-                      {streamingReasoning ? '整理最终回答...' : '思考推导中...'}
-                    </span>
                   )}
                 </div>
               </div>

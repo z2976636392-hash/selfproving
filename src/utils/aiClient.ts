@@ -304,6 +304,114 @@ function extractTextField(raw: unknown): string {
   return '';
 }
 
+export type AiStreamStage =
+  | 'connecting'
+  | 'thinking'
+  | 'answering'
+  | 'fallback_non_stream';
+
+const THINK_OPEN_TAG = '<think>';
+const THINK_CLOSE_TAG = '</think>';
+
+function findTrailingTagPrefixLength(text: string, tag: string): number {
+  const lowerText = text.toLowerCase();
+  const maxCheck = Math.min(text.length, tag.length - 1);
+  for (let len = maxCheck; len >= 1; len--) {
+    if (lowerText.endsWith(tag.slice(0, len))) {
+      return len;
+    }
+  }
+  return 0;
+}
+
+export function createThinkTagParser(): {
+  push: (chunk: string) => { contentDelta: string; reasoningDelta: string };
+  flush: () => { contentDelta: string; reasoningDelta: string };
+} {
+  let inThink = false;
+  let pending = '';
+
+  const push = (chunk: string) => {
+    if (!chunk) {
+      return { contentDelta: '', reasoningDelta: '' };
+    }
+    let buf = pending + chunk;
+    pending = '';
+    let contentDelta = '';
+    let reasoningDelta = '';
+
+    while (buf.length > 0) {
+      const lower = buf.toLowerCase();
+      if (!inThink) {
+        const openIdx = lower.indexOf(THINK_OPEN_TAG);
+        if (openIdx !== -1) {
+          contentDelta += buf.slice(0, openIdx);
+          buf = buf.slice(openIdx + THINK_OPEN_TAG.length);
+          inThink = true;
+          continue;
+        }
+        const prefixLen = findTrailingTagPrefixLength(buf, THINK_OPEN_TAG);
+        if (prefixLen > 0) {
+          contentDelta += buf.slice(0, buf.length - prefixLen);
+          pending = buf.slice(buf.length - prefixLen);
+        } else {
+          contentDelta += buf;
+        }
+        buf = '';
+      } else {
+        const closeIdx = lower.indexOf(THINK_CLOSE_TAG);
+        if (closeIdx !== -1) {
+          reasoningDelta += buf.slice(0, closeIdx);
+          buf = buf.slice(closeIdx + THINK_CLOSE_TAG.length);
+          inThink = false;
+          continue;
+        }
+        const prefixLen = findTrailingTagPrefixLength(buf, THINK_CLOSE_TAG);
+        if (prefixLen > 0) {
+          reasoningDelta += buf.slice(0, buf.length - prefixLen);
+          pending = buf.slice(buf.length - prefixLen);
+        } else {
+          reasoningDelta += buf;
+        }
+        buf = '';
+      }
+    }
+
+    return { contentDelta, reasoningDelta };
+  };
+
+  const flush = () => {
+    if (!pending) {
+      return { contentDelta: '', reasoningDelta: '' };
+    }
+    const rest = pending;
+    pending = '';
+    return inThink
+      ? { contentDelta: '', reasoningDelta: rest }
+      : { contentDelta: rest, reasoningDelta: '' };
+  };
+
+  return { push, flush };
+}
+
+export function splitThinkTags(rawText: string): {
+  content: string;
+  reasoning: string;
+} {
+  if (!rawText) {
+    return { content: '', reasoning: '' };
+  }
+  const parser = createThinkTagParser();
+  const pushed = parser.push(rawText);
+  const flushed = parser.flush();
+  return {
+    content: (pushed.contentDelta + flushed.contentDelta).replace(/^\s*\n/, (m) =>
+      pushed.reasoningDelta || flushed.reasoningDelta ? '' : m,
+    ),
+    reasoning: (pushed.reasoningDelta + flushed.reasoningDelta).trim(),
+  };
+}
+
 export function parseSseChunk(buffer: string): {
   deltas: string[];
   reasoningDeltas: string[];
@@ -393,8 +501,29 @@ export function buildOpenAiMessages(params: {
     ? `${basePrompt}\n\n${params.contextSummary}`
     : basePrompt;
 
-  const formattedHistory = params.history.slice(-14).map((msg) => {
+  const recentHistory = params.history.slice(-14);
+  let latestUserIndex = -1;
+  let latestMediaUserIndex = -1;
+
+  for (let i = 0; i < recentHistory.length; i++) {
+    const m = recentHistory[i];
+    if (m.role !== 'user') continue;
+    latestUserIndex = i;
+    const hasImage =
+      Boolean(m.imageDataUrl) ||
+      (m.attachments ?? []).some((a) => a.kind === 'image' && Boolean(a.dataUrl));
+    const hasDoc = (m.attachments ?? []).some(
+      (a) => a.kind === 'document' && Boolean(a.extractedText),
+    );
+    if (hasImage || hasDoc) {
+      latestMediaUserIndex = i;
+    }
+  }
+
+  const formattedHistory = recentHistory.map((msg, index) => {
     if (msg.role === 'user') {
+      const keepFullMedia =
+        index === latestUserIndex || index === latestMediaUserIndex;
       const docAttachments = (msg.attachments ?? []).filter(
         (a) => a.kind === 'document' && a.extractedText,
       );
@@ -408,13 +537,24 @@ export function buildOpenAiMessages(params: {
         }
       }
 
-      const docSections = docAttachments.map(
-        (doc) =>
-          `【附件文档：${doc.name}${doc.pageCount ? `（共 ${doc.pageCount} 页）` : ''}】\n${doc.extractedText}`,
-      );
-      const combinedText = [msg.content, ...docSections].filter(Boolean).join('\n\n');
+      const docSections = docAttachments.map((doc) => {
+        const text = doc.extractedText ?? '';
+        if (!keepFullMedia && text.length > 600) {
+          return `【附件文档：${doc.name}${doc.pageCount ? `（共 ${doc.pageCount} 页）` : ''}】\n${text.slice(0, 240)}...\n[早期文档正文已截断，仅保留前 240 字摘要以加快响应]`;
+        }
+        return `【附件文档：${doc.name}${doc.pageCount ? `（共 ${doc.pageCount} 页）` : ''}】\n${text}`;
+      });
 
-      if (imageUrls.length > 0) {
+      const omittedImageNote =
+        !keepFullMedia && imageUrls.length > 0
+          ? '[早期轮次图片已省略以加快响应]'
+          : '';
+
+      const combinedText = [msg.content, omittedImageNote, ...docSections]
+        .filter(Boolean)
+        .join('\n\n');
+
+      if (keepFullMedia && imageUrls.length > 0) {
         return {
           role: 'user' as const,
           content: [
@@ -469,6 +609,7 @@ export async function streamChatCompletion(params: {
   signal?: AbortSignal;
   onDelta: (chunk: string, accumulated: string) => void;
   onReasoningDelta?: (chunk: string, accumulatedReasoning: string) => void;
+  onStageChange?: (stage: AiStreamStage) => void;
 }): Promise<{ content: string; reasoning: string }> {
   const activeModel = (params.modelOverride ?? params.config.model).trim();
   const activeEffort: ReasoningEffort =
@@ -483,6 +624,33 @@ export async function streamChatCompletion(params: {
   if (validationError) {
     throw new Error(validationError);
   }
+
+  let currentStage: AiStreamStage | null = null;
+  const emitStage = (next: AiStreamStage) => {
+    if (currentStage !== next) {
+      currentStage = next;
+      params.onStageChange?.(next);
+    }
+  };
+
+  const emitNonStreamResult = (rawText: string, apiReasoning: string) => {
+    const split = splitThinkTags(rawText);
+    const fullReasoning = [apiReasoning.trim(), split.reasoning]
+      .filter(Boolean)
+      .join('\n');
+    const fullText = split.content;
+    if (fullReasoning) {
+      emitStage('thinking');
+      params.onReasoningDelta?.(fullReasoning, fullReasoning);
+    }
+    if (fullText) {
+      if (fullText.trim()) {
+        emitStage('answering');
+      }
+      params.onDelta(fullText, fullText);
+    }
+    return { content: fullText, reasoning: fullReasoning };
+  };
 
   const endpoint = normalizeChatCompletionsUrl(effectiveConfig.baseUrl);
   const messages = buildOpenAiMessages({
@@ -499,6 +667,8 @@ export async function streamChatCompletion(params: {
     stream: true,
     reasoningEffort: activeEffort,
   });
+
+  emitStage('connecting');
 
   let response: Response;
   try {
@@ -517,6 +687,7 @@ export async function streamChatCompletion(params: {
     }
     // Native Android fallback: bypass WebView CORS via CapacitorHttp
     if (Capacitor.isNativePlatform()) {
+      emitStage('fallback_non_stream');
       const nativePayload = buildCompletionPayload({
         model: effectiveConfig.model,
         messages,
@@ -542,16 +713,11 @@ export async function streamChatCompletion(params: {
       const parsed =
         typeof nativeRes.data === 'string' ? JSON.parse(nativeRes.data) : nativeRes.data;
       const messageObj = parsed?.choices?.[0]?.message;
-      const fullText = messageObj?.content ?? '';
-      const fullReasoning =
-        messageObj?.reasoning_content ?? messageObj?.reasoning ?? '';
-      if (fullReasoning && params.onReasoningDelta) {
-        params.onReasoningDelta(fullReasoning, fullReasoning);
-      }
-      if (fullText) {
-        params.onDelta(fullText, fullText);
-      }
-      return { content: fullText, reasoning: fullReasoning };
+      const rawText = extractTextField(messageObj?.content);
+      const apiReasoning =
+        extractTextField(messageObj?.reasoning_content) ||
+        extractTextField(messageObj?.reasoning);
+      return emitNonStreamResult(rawText, apiReasoning);
     }
     throw new Error(
       '请求接口失败：请检查网络连接、Base URL 拼写，或确认该接口在当前环境下允许跨域访问（CORS）。',
@@ -567,25 +733,57 @@ export async function streamChatCompletion(params: {
 
   const contentType = response.headers.get('content-type') || '';
   if (contentType.includes('application/json') || !response.body) {
+    emitStage('fallback_non_stream');
     const json = await response.json();
     const messageObj = json?.choices?.[0]?.message;
-    const fullText = messageObj?.content ?? '';
-    const fullReasoning =
-      messageObj?.reasoning_content ?? messageObj?.reasoning ?? '';
-    if (fullReasoning && params.onReasoningDelta) {
-      params.onReasoningDelta(fullReasoning, fullReasoning);
-    }
-    if (fullText) {
-      params.onDelta(fullText, fullText);
-    }
-    return { content: fullText, reasoning: fullReasoning };
+    const rawText = extractTextField(messageObj?.content);
+    const apiReasoning =
+      extractTextField(messageObj?.reasoning_content) ||
+      extractTextField(messageObj?.reasoning);
+    return emitNonStreamResult(rawText, apiReasoning);
   }
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder('utf-8');
+  const thinkParser = createThinkTagParser();
   let buffer = '';
   let accumulated = '';
   let accumulatedReasoning = '';
+
+  const pushReasoning = (delta: string) => {
+    if (!delta) return;
+    accumulatedReasoning += delta;
+    if (accumulated.trim().length === 0) {
+      emitStage('thinking');
+    }
+    params.onReasoningDelta?.(delta, accumulatedReasoning);
+  };
+
+  const pushContent = (delta: string) => {
+    if (!delta) return;
+    // Strip leading blank newline right after </think> when answer starts
+    const normalizedDelta =
+      accumulated.length === 0 && accumulatedReasoning.length > 0
+        ? delta.replace(/^\s*\n/, '')
+        : delta;
+    if (!normalizedDelta) return;
+    accumulated += normalizedDelta;
+    if (accumulated.trim().length > 0) {
+      emitStage('answering');
+    }
+    params.onDelta(normalizedDelta, accumulated);
+  };
+
+  const processParsedSse = (parsed: ReturnType<typeof parseSseChunk>) => {
+    for (const rDelta of parsed.reasoningDeltas) {
+      pushReasoning(rDelta);
+    }
+    for (const delta of parsed.deltas) {
+      const { contentDelta, reasoningDelta } = thinkParser.push(delta);
+      pushReasoning(reasoningDelta);
+      pushContent(contentDelta);
+    }
+  };
 
   while (true) {
     const { done, value } = await reader.read();
@@ -596,50 +794,33 @@ export async function streamChatCompletion(params: {
     buffer += decoder.decode(value, { stream: true });
     const parsed = parseSseChunk(buffer);
     buffer = parsed.rest;
-    for (const rDelta of parsed.reasoningDeltas) {
-      accumulatedReasoning += rDelta;
-      params.onReasoningDelta?.(rDelta, accumulatedReasoning);
-    }
-    for (const delta of parsed.deltas) {
-      accumulated += delta;
-      params.onDelta(delta, accumulated);
-    }
+    processParsedSse(parsed);
     if (parsed.done) break;
   }
 
   // Flush final line when stream closes without a trailing newline, or recover non-SSE JSON body
   if (buffer.trim()) {
     if (buffer.trimStart().startsWith('data:')) {
-      const flushed = parseSseChunk(`${buffer}\n`);
-      for (const rDelta of flushed.reasoningDeltas) {
-        accumulatedReasoning += rDelta;
-        params.onReasoningDelta?.(rDelta, accumulatedReasoning);
-      }
-      for (const delta of flushed.deltas) {
-        accumulated += delta;
-        params.onDelta(delta, accumulated);
-      }
+      const flushedSse = parseSseChunk(`${buffer}\n`);
+      processParsedSse(flushedSse);
     } else if (!accumulated) {
       try {
         const json = JSON.parse(buffer.trim());
         const messageObj = json?.choices?.[0]?.message;
-        const fullText = extractTextField(messageObj?.content);
-        const fullReasoning =
+        const rawText = extractTextField(messageObj?.content);
+        const apiReasoning =
           extractTextField(messageObj?.reasoning_content) ||
           extractTextField(messageObj?.reasoning);
-        if (fullReasoning) {
-          accumulatedReasoning = fullReasoning;
-          params.onReasoningDelta?.(fullReasoning, fullReasoning);
-        }
-        if (fullText) {
-          accumulated = fullText;
-          params.onDelta(fullText, fullText);
-        }
+        return emitNonStreamResult(rawText, apiReasoning);
       } catch {
         // Ignore non-JSON trailing noise
       }
     }
   }
+
+  const tail = thinkParser.flush();
+  pushReasoning(tail.reasoningDelta);
+  pushContent(tail.contentDelta);
 
   return { content: accumulated, reasoning: accumulatedReasoning };
 }

@@ -17,10 +17,12 @@ import {
   buildExplainSystemPrompt,
   buildOpenAiMessages,
   buildProgressContextSummary,
+  createThinkTagParser,
   fetchAvailableModels,
   normalizeChatCompletionsUrl,
   normalizeModelsUrl,
   parseSseChunk,
+  splitThinkTags,
   validateAiConfig,
 } from '../utils/aiClient';
 import {
@@ -276,6 +278,81 @@ describe('AI 客户端与统计工具', () => {
     });
     expect(msgs[0].role).toBe('system');
     expect(Array.isArray(msgs[1].content)).toBe(true);
+  });
+
+  it('流式 <think>...</think> 跨 chunk 拆解与非流式剥离正确无泄露', () => {
+    const parser = createThinkTagParser();
+    const chunks = ['先看', '<th', 'ink>', '第一步推导', '</th', 'ink>', '\n最终答案 $x=1$'];
+    let content = '';
+    let reasoning = '';
+    for (const c of chunks) {
+      const res = parser.push(c);
+      content += res.contentDelta;
+      reasoning += res.reasoningDelta;
+    }
+    const tail = parser.flush();
+    content += tail.contentDelta;
+    reasoning += tail.reasoningDelta;
+
+    expect(reasoning).toBe('第一步推导');
+    expect(content).toBe('先看\n最终答案 $x=1$');
+
+    const nonStream = splitThinkTags('<think>先分析条件\n再求导</think>\n\n结论为 $e^x$。');
+    expect(nonStream.reasoning).toBe('先分析条件\n再求导');
+    expect(nonStream.content).toBe('结论为 $e^x$。');
+  });
+
+  it('buildOpenAiMessages 对早期轮次图片与长文档进行上下文瘦身', () => {
+    const longDocText = '甲'.repeat(800);
+    const msgs = buildOpenAiMessages({
+      personaId: 'explain',
+      history: [
+        {
+          role: 'user',
+          content: '第一道题',
+          imageDataUrl: 'data:image/jpeg;base64,OLD_IMG',
+          attachments: [
+            {
+              id: 'doc-1',
+              kind: 'document',
+              name: '早期讲义.pdf',
+              mimeType: 'application/pdf',
+              size: 1024,
+              extractedText: longDocText,
+            },
+          ],
+        },
+        {
+          role: 'assistant',
+          content: '第一道题讲解完成',
+        },
+        {
+          role: 'user',
+          content: '第二道题',
+          imageDataUrl: 'data:image/jpeg;base64,RECENT_IMG',
+        },
+        {
+          role: 'assistant',
+          content: '第二道题讲解完成',
+        },
+        {
+          role: 'user',
+          content: '第二步再讲细一点',
+        },
+      ],
+    });
+
+    // system(0), user1(1), assistant1(2), user2(3), assistant2(4), user3(5)
+    expect(typeof msgs[1].content).toBe('string');
+    expect(String(msgs[1].content)).toContain('[早期轮次图片已省略以加快响应]');
+    expect(String(msgs[1].content)).toContain('早期文档正文已截断');
+    expect(String(msgs[1].content)).not.toContain('OLD_IMG');
+    expect(String(msgs[1].content).length).toBeLessThan(400);
+
+    // 最近一轮含图消息保留完整 image_url
+    expect(Array.isArray(msgs[3].content)).toBe(true);
+    // 最新一条纯文本追问完整保留
+    expect(msgs[5].content).toBe('第二步再讲细一点');
   });
 
   it('准确计算距离 2027-12-19 倒计时天数、章节掌握度与进度摘要', () => {
