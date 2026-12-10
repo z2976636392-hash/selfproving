@@ -286,6 +286,24 @@ export function buildProgressContextSummary(params: {
     .join('\n');
 }
 
+function extractTextField(raw: unknown): string {
+  if (typeof raw === 'string') return raw;
+  if (Array.isArray(raw)) {
+    return raw
+      .map((part) => {
+        if (typeof part === 'string') return part;
+        if (part && typeof part === 'object') {
+          const obj = part as { text?: unknown; content?: unknown };
+          if (typeof obj.text === 'string') return obj.text;
+          if (typeof obj.content === 'string') return obj.content;
+        }
+        return '';
+      })
+      .join('');
+  }
+  return '';
+}
+
 export function parseSseChunk(buffer: string): {
   deltas: string[];
   reasoningDeltas: string[];
@@ -309,13 +327,23 @@ export function parseSseChunk(buffer: string): {
     }
     try {
       const parsed = JSON.parse(dataStr);
-      const delta = parsed?.choices?.[0]?.delta;
-      const content = delta?.content;
-      const reasoning = delta?.reasoning_content ?? delta?.reasoning;
-      if (typeof reasoning === 'string' && reasoning.length > 0) {
+      const choice = parsed?.choices?.[0];
+      const delta = choice?.delta;
+      const msg = choice?.message;
+      const content =
+        extractTextField(delta?.content) ||
+        extractTextField(delta?.text) ||
+        extractTextField(msg?.content) ||
+        extractTextField(choice?.text);
+      const reasoning =
+        extractTextField(delta?.reasoning_content) ||
+        extractTextField(delta?.reasoning) ||
+        extractTextField(msg?.reasoning_content) ||
+        extractTextField(msg?.reasoning);
+      if (reasoning.length > 0) {
         reasoningDeltas.push(reasoning);
       }
-      if (typeof content === 'string' && content.length > 0) {
+      if (content.length > 0) {
         deltas.push(content);
       }
     } catch {
@@ -561,7 +589,10 @@ export async function streamChatCompletion(params: {
 
   while (true) {
     const { done, value } = await reader.read();
-    if (done) break;
+    if (done) {
+      buffer += decoder.decode();
+      break;
+    }
     buffer += decoder.decode(value, { stream: true });
     const parsed = parseSseChunk(buffer);
     buffer = parsed.rest;
@@ -574,6 +605,40 @@ export async function streamChatCompletion(params: {
       params.onDelta(delta, accumulated);
     }
     if (parsed.done) break;
+  }
+
+  // Flush final line when stream closes without a trailing newline, or recover non-SSE JSON body
+  if (buffer.trim()) {
+    if (buffer.trimStart().startsWith('data:')) {
+      const flushed = parseSseChunk(`${buffer}\n`);
+      for (const rDelta of flushed.reasoningDeltas) {
+        accumulatedReasoning += rDelta;
+        params.onReasoningDelta?.(rDelta, accumulatedReasoning);
+      }
+      for (const delta of flushed.deltas) {
+        accumulated += delta;
+        params.onDelta(delta, accumulated);
+      }
+    } else if (!accumulated) {
+      try {
+        const json = JSON.parse(buffer.trim());
+        const messageObj = json?.choices?.[0]?.message;
+        const fullText = extractTextField(messageObj?.content);
+        const fullReasoning =
+          extractTextField(messageObj?.reasoning_content) ||
+          extractTextField(messageObj?.reasoning);
+        if (fullReasoning) {
+          accumulatedReasoning = fullReasoning;
+          params.onReasoningDelta?.(fullReasoning, fullReasoning);
+        }
+        if (fullText) {
+          accumulated = fullText;
+          params.onDelta(fullText, fullText);
+        }
+      } catch {
+        // Ignore non-JSON trailing noise
+      }
+    }
   }
 
   return { content: accumulated, reasoning: accumulatedReasoning };

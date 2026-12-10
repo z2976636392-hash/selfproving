@@ -93,27 +93,29 @@ export async function captureNativePhoto(
   }
 }
 
-export async function exportJsonBackupFile(
+export async function exportTextFile(
   filename: string,
-  jsonContent: string,
+  content: string,
+  mimeType = 'text/plain;charset=utf-8',
+  shareTitle = 'selfproving 导出笔记',
 ): Promise<{ method: 'share' | 'download' }> {
   if (isNativePlatform()) {
     const writeResult = await Filesystem.writeFile({
       path: filename,
-      data: jsonContent,
+      data: content,
       directory: Directory.Cache,
       encoding: Encoding.UTF8,
     });
     await Share.share({
-      title: 'selfproving 数据备份',
-      text: '考研学习数据 JSON 备份文件',
+      title: shareTitle,
+      text: filename,
       url: writeResult.uri,
-      dialogTitle: '导出备份文件',
+      dialogTitle: shareTitle,
     });
     return { method: 'share' };
   }
 
-  const blob = new Blob([jsonContent], { type: 'application/json;charset=utf-8' });
+  const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
@@ -123,4 +125,16 @@ export async function exportJsonBackupFile(
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
   return { method: 'download' };
+}
+
+export async function exportJsonBackupFile(
+  filename: string,
+  jsonContent: string,
+): Promise<{ method: 'share' | 'download' }> {
+  return exportTextFile(
+    filename,
+    jsonContent,
+    'application/json;charset=utf-8',
+    'selfproving 数据备份',
+  );
 }
