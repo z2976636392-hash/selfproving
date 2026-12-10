@@ -298,6 +298,24 @@ export function VocabTrainer({ vocabProgress, onAskAi }: VocabTrainerProps) {
     setSelectedQuizOptionId(option.id);
   };
 
+  const [accent, setAccent] = useState<PronunciationAccent>(() => getSavedAccent());
+  const toggleAccent = () => {
+    void hapticSelection();
+    const next: PronunciationAccent = accent === 'en-US' ? 'en-GB' : 'en-US';
+    setAccent(next);
+    saveAccent(next);
+  };
+
+  const vocabSwipe = useSwipeCard({
+    enabled: Boolean(dataset) && drillMode === 'flashcard' && Boolean(currentWord),
+    onSwipeRight: () => {
+      if (currentWord) void handleRateWord(currentWord, 'good');
+    },
+    onSwipeLeft: () => {
+      if (currentWord) void handleRateWord(currentWord, 'again');
+    },
+  });
+
   if (loadErr) {
     return (
       <div className="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs text-rose-700">
@@ -336,25 +354,7 @@ export function VocabTrainer({ vocabProgress, onAskAi }: VocabTrainerProps) {
     );
   }
 
-  const [accent, setAccent] = useState<PronunciationAccent>(() => getSavedAccent());
-  const toggleAccent = () => {
-    void hapticSelection();
-    const next: PronunciationAccent = accent === 'en-US' ? 'en-GB' : 'en-US';
-    setAccent(next);
-    saveAccent(next);
-  };
-
   const totalMasteredPct = Math.round((totalMasteredCount / Math.max(1, dataset.total)) * 100);
-
-  const vocabSwipe = useSwipeCard({
-    enabled: drillMode === 'flashcard' && Boolean(currentWord),
-    onSwipeRight: () => {
-      if (currentWord) void handleRateWord(currentWord, 'good');
-    },
-    onSwipeLeft: () => {
-      if (currentWord) void handleRateWord(currentWord, 'again');
-    },
-  });
 
   return (
     <div className="space-y-3">
