@@ -6,7 +6,14 @@ export interface PersistedPomodoroState {
   pausedRemainingSeconds: number;
 }
 
-const STORAGE_KEY = 'selfproving_pomodoro_v1';
+export interface PersistedStopwatchState {
+  isRunning: boolean;
+  focusSubjectId: string;
+  startedAt: number | null;
+  accumulatedSeconds: number;
+}
+
+const STOPWATCH_STORAGE_KEY = 'selfproving_stopwatch_v2';
 
 export function computeRemainingSeconds(
   state: Pick<PersistedPomodoroState, 'isRunning' | 'endAt' | 'pausedRemainingSeconds'>,
@@ -18,47 +25,61 @@ export function computeRemainingSeconds(
   return Math.max(0, Math.ceil((state.endAt - now) / 1000));
 }
 
-export function loadPomodoroState(
-  defaultMinutes: number,
-  defaultSubjectId: string,
-): PersistedPomodoroState {
-  const fallback: PersistedPomodoroState = {
+export function computeElapsedSeconds(
+  state: Pick<PersistedStopwatchState, 'isRunning' | 'startedAt' | 'accumulatedSeconds'>,
+  now = Date.now(),
+): number {
+  const base = Math.max(0, Math.floor(state.accumulatedSeconds));
+  if (!state.isRunning || !state.startedAt) {
+    return base;
+  }
+  return base + Math.max(0, Math.floor((now - state.startedAt) / 1000));
+}
+
+export function formatStopwatchClock(totalSeconds: number): string {
+  const safe = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(safe / 3600);
+  const minutes = Math.floor((safe % 3600) / 60);
+  const seconds = safe % 60;
+  const mm = String(minutes).padStart(2, '0');
+  const ss = String(seconds).padStart(2, '0');
+  if (hours > 0) {
+    return `${String(hours).padStart(2, '0')}:${mm}:${ss}`;
+  }
+  return `${mm}:${ss}`;
+}
+
+export function loadStopwatchState(defaultSubjectId: string): PersistedStopwatchState {
+  const fallback: PersistedStopwatchState = {
     isRunning: false,
-    presetMinutes: defaultMinutes,
     focusSubjectId: defaultSubjectId,
-    endAt: null,
-    pausedRemainingSeconds: defaultMinutes * 60,
+    startedAt: null,
+    accumulatedSeconds: 0,
   };
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(STOPWATCH_STORAGE_KEY);
     if (!raw) return fallback;
-    const parsed = JSON.parse(raw) as Partial<PersistedPomodoroState>;
-    const presetMinutes =
-      typeof parsed.presetMinutes === 'number' && parsed.presetMinutes > 0
-        ? parsed.presetMinutes
-        : defaultMinutes;
-    const pausedRemainingSeconds =
-      typeof parsed.pausedRemainingSeconds === 'number' && parsed.pausedRemainingSeconds >= 0
-        ? parsed.pausedRemainingSeconds
-        : presetMinutes * 60;
+    const parsed = JSON.parse(raw) as Partial<PersistedStopwatchState>;
     return {
       isRunning: Boolean(parsed.isRunning),
-      presetMinutes,
       focusSubjectId:
         typeof parsed.focusSubjectId === 'string' && parsed.focusSubjectId
           ? parsed.focusSubjectId
           : defaultSubjectId,
-      endAt: typeof parsed.endAt === 'number' ? parsed.endAt : null,
-      pausedRemainingSeconds,
+      startedAt: typeof parsed.startedAt === 'number' ? parsed.startedAt : null,
+      accumulatedSeconds:
+        typeof parsed.accumulatedSeconds === 'number' && parsed.accumulatedSeconds >= 0
+          ? Math.floor(parsed.accumulatedSeconds)
+          : 0,
     };
   } catch {
     return fallback;
   }
 }
 
-export function savePomodoroState(state: PersistedPomodoroState): void {
+export function saveStopwatchState(state: PersistedStopwatchState): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    window.localStorage.setItem(STOPWATCH_STORAGE_KEY, JSON.stringify(state));
   } catch {
     // Ignore storage quota errors
   }

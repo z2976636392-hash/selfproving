@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BookOpen,
   CalendarPlus,
@@ -11,8 +11,8 @@ import {
   Play,
   Plus,
   RotateCcw,
-  Save,
   Sparkles,
+  Square,
   Trash2,
 } from 'lucide-react';
 import { db } from '../db/database';
@@ -24,9 +24,10 @@ import type {
   Subject,
 } from '../types/models';
 import {
-  computeRemainingSeconds,
-  loadPomodoroState,
-  savePomodoroState,
+  computeElapsedSeconds,
+  formatStopwatchClock,
+  loadStopwatchState,
+  saveStopwatchState,
   triggerPomodoroCompleteAlert,
 } from '../utils/pomodoroStorage';
 import {
@@ -49,8 +50,6 @@ interface DashboardPageProps {
   onJumpToEnglishJournals: () => void;
   onJumpToEnglishVocab: () => void;
 }
-
-const TIMER_PRESETS = [25, 45, 60];
 
 const HEATMAP_COLORS: Record<0 | 1 | 2 | 3 | 4, string> = {
   0: 'bg-zinc-100',
@@ -109,31 +108,23 @@ export function DashboardPage({
     [subjects],
   );
 
-  // Timestamp-based lock-screen-proof Pomodoro state
-  const initialPomodoro = useMemo(
-    () =>
-      loadPomodoroState(
-        settings.pomodoroMinutes || 45,
-        enabledSubjects[0]?.id ?? 'math2',
-      ),
+  // Timestamp-based lock-screen-proof count-up stopwatch state (Tomato ToDo style)
+  const initialStopwatch = useMemo(
+    () => loadStopwatchState(enabledSubjects[0]?.id ?? 'math2'),
     [],
   );
   const [focusSubjectId, setFocusSubjectId] = useState<string>(
-    initialPomodoro.focusSubjectId,
+    initialStopwatch.focusSubjectId,
   );
-  const [presetMinutes, setPresetMinutes] = useState<number>(
-    initialPomodoro.presetMinutes,
+  const [isRunning, setIsRunning] = useState<boolean>(initialStopwatch.isRunning);
+  const [startedAt, setStartedAt] = useState<number | null>(initialStopwatch.startedAt);
+  const [accumulatedSeconds, setAccumulatedSeconds] = useState<number>(
+    initialStopwatch.accumulatedSeconds,
   );
-  const [isRunning, setIsRunning] = useState<boolean>(initialPomodoro.isRunning);
-  const [endAt, setEndAt] = useState<number | null>(initialPomodoro.endAt);
-  const [pausedRemainingSeconds, setPausedRemainingSeconds] = useState<number>(
-    initialPomodoro.pausedRemainingSeconds,
-  );
-  const [secondsLeft, setSecondsLeft] = useState<number>(() =>
-    computeRemainingSeconds(initialPomodoro),
+  const [elapsedSeconds, setElapsedSeconds] = useState<number>(() =>
+    computeElapsedSeconds(initialStopwatch),
   );
   const [timerFeedback, setTimerFeedback] = useState<string | null>(null);
-  const completingRef = useRef(false);
 
   // Task creation, carryover, templates & filtering state
   const [taskFilter, setTaskFilter] = useState<string>('all');
@@ -165,14 +156,13 @@ export function DashboardPage({
   }, [enabledSubjects, focusSubjectId, newTaskSubjectId]);
 
   useEffect(() => {
-    savePomodoroState({
+    saveStopwatchState({
       isRunning,
-      presetMinutes,
       focusSubjectId,
-      endAt,
-      pausedRemainingSeconds,
+      startedAt,
+      accumulatedSeconds,
     });
-  }, [isRunning, presetMinutes, focusSubjectId, endAt, pausedRemainingSeconds]);
+  }, [isRunning, focusSubjectId, startedAt, accumulatedSeconds]);
 
   const recordFocusMinutes = useCallback(
     async (minutes: number, notePrefix: string) => {
@@ -185,34 +175,25 @@ export function DashboardPage({
         completedAt: Date.now(),
       });
       const subjectName = subjectMap.get(focusSubjectId)?.shortName ?? '学习';
-      setTimerFeedback(`${notePrefix}已记录 ${subjectName} 专注 ${safeMinutes} 分钟`);
+      setTimerFeedback(`${notePrefix}已记入 ${subjectName} 专注 ${safeMinutes} 分钟`);
       setTimeout(() => setTimerFeedback(null), 3500);
     },
     [focusSubjectId, subjectMap],
   );
 
   const syncRunningTimer = useCallback(() => {
-    if (!isRunning || !endAt) return;
-    const rem = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
-    if (rem <= 0) {
-      if (completingRef.current) return;
-      completingRef.current = true;
-      const resetSecs = presetMinutes * 60;
-      setIsRunning(false);
-      setEndAt(null);
-      setPausedRemainingSeconds(resetSecs);
-      setSecondsLeft(resetSecs);
-      triggerPomodoroCompleteAlert();
-      void recordFocusMinutes(presetMinutes, '专注完成！').finally(() => {
-        completingRef.current = false;
-      });
-      return;
-    }
-    setSecondsLeft(rem);
-  }, [isRunning, endAt, presetMinutes, recordFocusMinutes]);
+    if (!isRunning || !startedAt) return;
+    setElapsedSeconds(
+      computeElapsedSeconds({
+        isRunning: true,
+        startedAt,
+        accumulatedSeconds,
+      }),
+    );
+  }, [isRunning, startedAt, accumulatedSeconds]);
 
   useEffect(() => {
-    if (!isRunning || !endAt) return;
+    if (!isRunning || !startedAt) return;
     syncRunningTimer();
     const interval = window.setInterval(syncRunningTimer, 1000);
     const onWake = () => {
@@ -227,7 +208,7 @@ export function DashboardPage({
       document.removeEventListener('visibilitychange', onWake);
       window.removeEventListener('focus', onWake);
     };
-  }, [isRunning, endAt, syncRunningTimer]);
+  }, [isRunning, startedAt, syncRunningTimer]);
 
   const daysLeft = getDaysUntilExam(settings.examDate);
   const streakStats = useMemo(
@@ -272,56 +253,79 @@ export function DashboardPage({
     Math.round((todayFocusMinutes / Math.max(1, settings.dailyGoalMinutes)) * 100),
   );
 
-  const elapsedSeconds = Math.max(0, presetMinutes * 60 - secondsLeft);
-  const displayMinutes = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
-  const displaySeconds = String(secondsLeft % 60).padStart(2, '0');
+  const currentSubjectTodayMinutes = useMemo(
+    () =>
+      focusSessions
+        .filter((s) => s.dateKey === todayKey && s.subjectId === focusSubjectId)
+        .reduce((sum, s) => sum + s.durationMinutes, 0),
+    [focusSessions, todayKey, focusSubjectId],
+  );
+
+  const formattedClock = formatStopwatchClock(elapsedSeconds);
 
   const handleToggleTimer = () => {
     if (isRunning) {
-      const rem = computeRemainingSeconds({
+      const currentElapsed = computeElapsedSeconds({
         isRunning: true,
-        endAt,
-        pausedRemainingSeconds,
+        startedAt,
+        accumulatedSeconds,
       });
       setIsRunning(false);
-      setEndAt(null);
-      setPausedRemainingSeconds(rem);
-      setSecondsLeft(rem);
+      setStartedAt(null);
+      setAccumulatedSeconds(currentElapsed);
+      setElapsedSeconds(currentElapsed);
     } else {
-      const baseSeconds = secondsLeft > 0 ? secondsLeft : presetMinutes * 60;
-      const targetEndAt = Date.now() + baseSeconds * 1000;
-      setEndAt(targetEndAt);
-      setPausedRemainingSeconds(baseSeconds);
-      setSecondsLeft(baseSeconds);
+      setStartedAt(Date.now());
       setIsRunning(true);
     }
   };
 
-  const handleSelectPreset = (minutes: number) => {
-    const secs = minutes * 60;
-    setIsRunning(false);
-    setEndAt(null);
-    setPresetMinutes(minutes);
-    setPausedRemainingSeconds(secs);
-    setSecondsLeft(secs);
-  };
-
   const handleResetTimer = () => {
-    const secs = presetMinutes * 60;
+    const totalSec = computeElapsedSeconds({
+      isRunning,
+      startedAt,
+      accumulatedSeconds,
+    });
+    if (
+      totalSec >= 60 &&
+      !window.confirm(
+        `确定放弃本次已累计的 ${Math.floor(totalSec / 60)} 分钟计时（不记入记录）吗？`,
+      )
+    ) {
+      return;
+    }
     setIsRunning(false);
-    setEndAt(null);
-    setPausedRemainingSeconds(secs);
-    setSecondsLeft(secs);
+    setStartedAt(null);
+    setAccumulatedSeconds(0);
+    setElapsedSeconds(0);
   };
 
-  const handleSavePartialFocus = async () => {
-    const mins = Math.max(1, Math.round(elapsedSeconds / 60));
-    const secs = presetMinutes * 60;
+  const handleStopAndRecord = async () => {
+    const totalSec = computeElapsedSeconds({
+      isRunning,
+      startedAt,
+      accumulatedSeconds,
+    });
+    if (totalSec <= 0) {
+      setIsRunning(false);
+      setStartedAt(null);
+      setAccumulatedSeconds(0);
+      setElapsedSeconds(0);
+      return;
+    }
+    if (
+      totalSec < 60 &&
+      !window.confirm('当前专注不足 1 分钟，是否按 1 分钟记入学习记录？')
+    ) {
+      return;
+    }
+    const mins = Math.max(1, Math.round(totalSec / 60));
     setIsRunning(false);
-    setEndAt(null);
-    setPausedRemainingSeconds(secs);
-    setSecondsLeft(secs);
-    await recordFocusMinutes(mins, '已手动结算：');
+    setStartedAt(null);
+    setAccumulatedSeconds(0);
+    setElapsedSeconds(0);
+    triggerPomodoroCompleteAlert();
+    await recordFocusMinutes(mins, '专注结束！');
   };
 
   const handleCarryoverFromYesterday = async () => {
@@ -468,29 +472,21 @@ export function DashboardPage({
         )}
       </div>
 
-      {/* Minimalist Pomodoro Timer */}
+      {/* Minimalist Count-up Focus Stopwatch (Tomato ToDo Style) */}
       <section className="apple-card rounded-2xl p-4">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <Clock className="h-3.5 w-3.5 text-zinc-400" />
             <h2 className="text-xs font-semibold tracking-wide text-zinc-500">专注计时</h2>
+            {isRunning && (
+              <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+            )}
           </div>
-          <div className="flex items-center gap-1 rounded-lg bg-zinc-100 p-0.5">
-            {TIMER_PRESETS.map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => handleSelectPreset(m)}
-                className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition ${
-                  presetMinutes === m
-                    ? 'bg-white text-zinc-900 shadow-2xs'
-                    : 'text-zinc-500'
-                }`}
-              >
-                {m}m
-              </button>
-            ))}
-          </div>
+          <span className="rounded-full bg-[#F6F6F3] px-2.5 py-0.5 text-[10px] font-medium text-zinc-500 tabular-nums">
+            {currentSubjectTodayMinutes > 0
+              ? `${subjectMap.get(focusSubjectId)?.shortName ?? ''}今日 ${formatMinutes(currentSubjectTodayMinutes)}`
+              : '正向不限时'}
+          </span>
         </div>
 
         {/* Subject Pills */}
@@ -515,49 +511,56 @@ export function DashboardPage({
         </div>
 
         {/* Clock Display & Controls */}
-        <div className="mt-3.5 flex items-center justify-between border-t border-zinc-100 pt-3">
-          <div>
+        <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-zinc-100 pt-3">
+          <div className="min-w-0">
             <div className="text-[34px] font-bold tracking-tight text-zinc-900 tabular-nums leading-none">
-              {displayMinutes}:{displaySeconds}
+              {formattedClock}
             </div>
-            <div className="mt-1 text-[11px] text-zinc-400">
+            <div className="mt-1.5 truncate text-[11px] text-zinc-400">
               {subjectMap.get(focusSubjectId)?.shortName ?? '学习'}
-              {isRunning ? ' · 后台真实计时中' : ' · 准备就绪'}
+              {isRunning
+                ? ' · 正向计时中（锁屏不中断）'
+                : elapsedSeconds > 0
+                  ? ' · 已暂停（可继续或停止记入）'
+                  : ' · 准备就绪'}
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
               onClick={handleToggleTimer}
               className="flex h-11 w-11 items-center justify-center rounded-full bg-zinc-900 text-white shadow-sm active:scale-95"
-              aria-label={isRunning ? '暂停专注' : '开始专注'}
+              aria-label={isRunning ? '暂停专注' : elapsedSeconds > 0 ? '继续专注' : '开始专注'}
             >
               {isRunning ? <Pause className="h-4.5 w-4.5" /> : <Play className="h-4.5 w-4.5 pl-0.5" />}
             </button>
-            <button
-              type="button"
-              onClick={handleResetTimer}
-              className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.07] bg-white text-zinc-500 active:scale-95"
-              aria-label="重置计时器"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-            </button>
-            {elapsedSeconds >= 60 && (
-              <button
-                type="button"
-                onClick={handleSavePartialFocus}
-                className="flex h-9 items-center gap-1 rounded-full bg-[#0F4C81] px-3 text-[11px] font-semibold text-white active:scale-95"
-                title="提前结束并记入已专注时长"
-              >
-                <Save className="h-3 w-3" />
-                结算
-              </button>
+            {(isRunning || elapsedSeconds > 0) && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void handleStopAndRecord()}
+                  className="inline-flex h-9 items-center gap-1 rounded-full bg-[#0F4C81] px-3 text-[11px] font-semibold text-white active:scale-95"
+                  title="停止计时并记入学习记录"
+                >
+                  <Square className="h-2.5 w-2.5 fill-current" />
+                  停止记入
+                </button>
+                <button
+                  type="button"
+                  onClick={handleResetTimer}
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.07] bg-white text-zinc-400 hover:text-zinc-700 active:scale-95"
+                  aria-label="放弃并清零"
+                  title="放弃本次计时"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                </button>
+              </>
             )}
           </div>
         </div>
 
         {timerFeedback && (
-          <div className="mt-2.5 rounded-xl bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-700">
+          <div className="mt-2.5 rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-medium text-white">
             {timerFeedback}
           </div>
         )}

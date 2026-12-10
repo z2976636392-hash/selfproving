@@ -2,7 +2,7 @@
 
 > 本文档保存在项目根目录 `d:\1\PROJECT_MEMORY.md`，新开对话时先阅读此文件即可 100% 恢复全部背景、偏好、最新进度与已踩坑记录，不会失忆。
 >每完成一次关键修改  记入到PROJECT_MEMORY.md里面
-> **最后更新**：2026-12-10 19:12
+> **最后更新**：2026-12-10 19:26
 
 ## 1. 用户与产品核心设定
 - **应用名称**：`selfproving`（包名 `com.xjtu.kaoyan.mech`）
@@ -25,7 +25,7 @@
 ## 3. 五大底部栏目与核心功能（苹果极简杂志风全局布局）
 > 2026-12-10 全局 UI 重构：采用暖石背景 `#F6F6F3` + 极细边框纯白卡片（`.apple-card`）+ 克制黑白/`#0F4C81` 单色视觉系统；底栏由 6 个精简为 **5 个主入口**（`今日 / 考纲 / AI / 复习 / 我的`，`src/components/BottomNav.tsx`），去掉冗余顶栏嵌套。2026-12-10 18:40 已进一步把**考纲页及四大子模块**（`SubjectsPage.tsx`、`Math2Studio.tsx`、`MechStudio.tsx`、`VocabTrainer.tsx`、`JournalReader.tsx` 目录页）全部移除渐变大横幅，统一为 `.apple-card` 紧凑进度头、一体化分组章节白卡、极简圆点语义评分按钮，并限定「加章节」仅在考纲章节视图显示。
 
-1. **今日**（`src/pages/DashboardPage.tsx`）：杂志风倒计时报头、极简专注条、外刊/红宝书首页直达胶囊、基于系统时间戳的防锁屏/切后台番茄计时器（`src/utils/pomodoroStorage.ts`）、今日任务清单（含模板导入与跨天顺延）、12 周专注热力图与连续打卡统计。
+1. **今日**（`src/pages/DashboardPage.tsx`）：杂志风倒计时报头、极简专注条、外刊/红宝书首页直达胶囊、基于系统时间戳的防锁屏/切后台**番茄ToDo式不定时长正向计时器**（`src/utils/pomodoroStorage.ts`，支持随时暂停/继续、停止并记入记录、放弃清零与 `HH:MM:SS` 时长显示）、今日任务清单（含模板导入与跨天顺延）、12 周专注热力图与连续打卡统计。
 2. **考纲**（`src/pages/SubjectsPage.tsx`）：两行紧凑顶栏切换学科与子栏目，大幅压缩无效高度：
    - **数二**（`src/components/Math2Studio.tsx`）：公式结论（45 张，来源 `d:\purge\kaoyan\考研数学二_公式概念速查大全.md` → `src/data/math2Handbook.json`）、套路方法（内置 10 套 + 自定义）、模考真题（180 分钟计时 + 分数走势 SVG + 失分模块排行）、考纲章节。
    - **英二**（`src/components/VocabTrainer.tsx` + `src/components/JournalReader.tsx`）：

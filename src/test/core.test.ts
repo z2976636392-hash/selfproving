@@ -44,7 +44,11 @@ import { enqueueFlashcardForReview } from '../utils/reviewQueue';
 import { applyMirrorUrl, compareVersions } from '../utils/otaUpdater';
 import { loadEnglishJournals, lookupJournalWord } from '../utils/journalLoader';
 import { formatConversationAsMarkdown, formatMistakesAsMarkdown } from '../utils/noteExport';
-import { computeRemainingSeconds } from '../utils/pomodoroStorage';
+import {
+  computeElapsedSeconds,
+  computeRemainingSeconds,
+  formatStopwatchClock,
+} from '../utils/pomodoroStorage';
 import {
   compressOversizedStoredImages,
   computeStorageFootprint,
@@ -760,6 +764,23 @@ describe('专注热力图、防锁屏计时、笔记导出、流式增强与图�
     };
     expect(computeRemainingSeconds(state, startTs + 15 * 60 * 1000)).toBe(30 * 60);
     expect(computeRemainingSeconds(state, startTs + 46 * 60 * 1000)).toBe(0);
+
+    // Timestamp-based count-up stopwatch across pause & screen lock
+    expect(
+      computeElapsedSeconds(
+        { isRunning: false, startedAt: null, accumulatedSeconds: 125 },
+        startTs + 60_000,
+      ),
+    ).toBe(125);
+    expect(
+      computeElapsedSeconds(
+        { isRunning: true, startedAt: startTs, accumulatedSeconds: 125 },
+        startTs + 15 * 60 * 1000,
+      ),
+    ).toBe(125 + 15 * 60);
+    expect(formatStopwatchClock(0)).toBe('00:00');
+    expect(formatStopwatchClock(125)).toBe('02:05');
+    expect(formatStopwatchClock(3665)).toBe('01:01:05');
   });
 
   it('SSE 流式解析兼容数组 content 分片与 message 回退格式，并能导出标准 Markdown 笔记', () => {
