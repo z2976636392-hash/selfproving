@@ -117,18 +117,18 @@ export function AiModelControls({
             setOpenPanel((p) => (p === 'endpoint' ? 'none' : 'endpoint'))
           }
           title={activeEndpoint ? `当前端口：${activeEndpoint.name}` : '切换 API 端口'}
-          className={`inline-flex max-w-[32%] shrink-0 items-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-medium transition ${
+          className={`inline-flex max-w-[30%] shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
             openPanel === 'endpoint'
-              ? 'border-[#0F4C81]/40 bg-white text-[#0F4C81] shadow-2xs'
+              ? 'border-zinc-900 bg-zinc-900 text-white'
               : 'border-black/[0.07] bg-white text-zinc-700'
           }`}
         >
-          <PlugZap className="h-3 w-3 shrink-0 text-[#0F4C81]" />
+          <PlugZap className={`h-3 w-3 shrink-0 ${openPanel === 'endpoint' ? 'text-white' : 'text-[#0F4C81]'}`} />
           <span className="truncate">
             {activeEndpoint?.name || '端口'}
           </span>
           <ChevronDown
-            className={`h-3 w-3 shrink-0 text-zinc-400 transition ${
+            className={`h-3 w-3 shrink-0 opacity-60 transition ${
               openPanel === 'endpoint' ? 'rotate-180' : ''
             }`}
           />
@@ -139,20 +139,20 @@ export function AiModelControls({
           onClick={() =>
             setOpenPanel((p) => (p === 'model' ? 'none' : 'model'))
           }
-          className={`flex min-w-0 flex-1 items-center justify-between gap-1 rounded-xl border px-2.5 py-1.5 text-left text-[11px] transition ${
+          className={`flex min-w-0 flex-1 items-center justify-between gap-1 rounded-full border px-2.5 py-1 text-left text-[11px] transition ${
             openPanel === 'model'
-              ? 'border-[#0F4C81]/40 bg-white text-[#0F4C81] shadow-2xs'
+              ? 'border-zinc-900 bg-zinc-900 text-white'
               : 'border-black/[0.07] bg-white text-zinc-700'
           }`}
         >
           <span className="flex min-w-0 items-center gap-1">
-            <Cpu className="h-3 w-3 shrink-0 text-zinc-400" />
+            <Cpu className={`h-3 w-3 shrink-0 ${openPanel === 'model' ? 'text-zinc-300' : 'text-zinc-400'}`} />
             <span className="truncate font-medium">
               {aiConfig.model.trim() || '未选模型'}
             </span>
           </span>
           <ChevronDown
-            className={`h-3 w-3 shrink-0 text-zinc-400 transition ${
+            className={`h-3 w-3 shrink-0 opacity-60 transition ${
               openPanel === 'model' ? 'rotate-180' : ''
             }`}
           />
@@ -163,10 +163,12 @@ export function AiModelControls({
           onClick={() =>
             setOpenPanel((p) => (p === 'effort' ? 'none' : 'effort'))
           }
-          className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border px-2 py-1.5 text-[11px] font-medium transition ${
-            openPanel === 'effort' || currentEffort !== 'auto'
-              ? 'border-[#0F4C81]/35 bg-[#0F4C81]/6 text-[#0F4C81]'
-              : 'border-black/[0.07] bg-white text-zinc-600'
+          className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2.5 py-1 text-[11px] font-medium transition ${
+            openPanel === 'effort'
+              ? 'border-zinc-900 bg-zinc-900 text-white'
+              : currentEffort !== 'auto'
+                ? 'border-[#0F4C81]/30 bg-[#0F4C81]/8 text-[#0F4C81]'
+                : 'border-black/[0.07] bg-white text-zinc-600'
           }`}
         >
           <Brain className="h-3 w-3 shrink-0" />
@@ -181,22 +183,22 @@ export function AiModelControls({
 
       {/* Floating Endpoint Switcher Panel */}
       {openPanel === 'endpoint' && (
-        <div className="absolute inset-x-0 top-full z-40 mt-1.5 space-y-2 rounded-2xl border border-emerald-200 bg-white p-3 shadow-lg">
+        <div className="absolute inset-x-0 top-full z-40 mt-1.5 space-y-2 rounded-2xl border border-black/[0.08] bg-white p-3 shadow-lg">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-slate-800">
-              切换 API 端口{endpoints.length > 0 ? `（共 ${endpoints.length} 个）` : ''}
+            <span className="text-xs font-bold text-zinc-900">
+              切换 API 端口{endpoints.length > 0 ? `（${endpoints.length}）` : ''}
             </span>
             <button
               type="button"
               onClick={() => setOpenPanel('none')}
-              className="p-0.5 text-slate-400"
+              className="p-0.5 text-zinc-400 hover:text-zinc-600"
             >
               <X className="h-4 w-4" />
             </button>
           </div>
 
           {endpoints.length > 0 ? (
-            <div className="max-h-52 space-y-1.5 overflow-y-auto pr-0.5">
+            <div className="max-h-52 divide-y divide-black/[0.05] overflow-y-auto rounded-xl border border-black/[0.06]">
               {endpoints.map((ep) => {
                 const selected = ep.id === activeEndpointId;
                 return (
@@ -204,28 +206,28 @@ export function AiModelControls({
                     key={ep.id}
                     type="button"
                     onClick={() => void handleSelectEndpoint(ep.id)}
-                    className={`flex w-full items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left transition ${
+                    className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left transition ${
                       selected
-                        ? 'border-emerald-300 bg-emerald-50/80 text-emerald-900'
-                        : 'border-slate-100 bg-slate-50/60 text-slate-700 hover:bg-slate-100/70'
+                        ? 'bg-[#0F4C81]/[0.05] text-[#0F4C81]'
+                        : 'bg-white text-zinc-700 hover:bg-[#F9F9F7]'
                     }`}
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-xs font-bold">{ep.name}</div>
-                      <div className="mt-0.5 truncate text-[10px] text-slate-500">
+                      <div className="truncate text-xs font-semibold">{ep.name}</div>
+                      <div className="mt-0.5 truncate text-[10px] text-zinc-400">
                         {ep.baseUrl || '未填地址'}
                         {ep.model ? ` · ${ep.model}` : ''}
                       </div>
                     </div>
                     {selected && (
-                      <Check className="h-4 w-4 shrink-0 text-emerald-600" />
+                      <Check className="h-3.5 w-3.5 shrink-0 text-[#0F4C81]" />
                     )}
                   </button>
                 );
               })}
             </div>
           ) : (
-            <div className="rounded-xl bg-slate-50 py-3 text-center text-[11px] text-slate-400">
+            <div className="rounded-xl bg-[#F6F6F3] py-3 text-center text-[11px] text-zinc-400">
               尚未添加任何 API 端口，请前往设置页添加
             </div>
           )}
@@ -237,7 +239,7 @@ export function AiModelControls({
                 setOpenPanel('none');
                 onOpenAiSettings();
               }}
-              className="flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-[#0F4C81]/40 bg-sky-50/60 py-1.5 text-xs font-semibold text-[#0F4C81]"
+              className="flex w-full items-center justify-center gap-1 rounded-xl border border-dashed border-black/[0.12] bg-[#F9F9F7] py-1.5 text-xs font-semibold text-[#0F4C81]"
             >
               <Plus className="h-3.5 w-3.5" />
               管理 / 新增更多 API 端口
@@ -248,17 +250,17 @@ export function AiModelControls({
 
       {/* Floating Model Picker Panel */}
       {openPanel === 'model' && (
-        <div className="absolute inset-x-0 top-full z-40 mt-1.5 space-y-2 rounded-2xl border border-sky-200 bg-white p-3 shadow-lg">
+        <div className="absolute inset-x-0 top-full z-40 mt-1.5 space-y-2 rounded-2xl border border-black/[0.08] bg-white p-3 shadow-lg">
           <div className="flex items-center justify-between gap-2">
-            <span className="truncate text-xs font-bold text-slate-800">
-              切换模型{models.length > 0 ? `（共 ${models.length} 个）` : ''}
+            <span className="truncate text-xs font-bold text-zinc-900">
+              切换模型{models.length > 0 ? `（${models.length}）` : ''}
             </span>
             <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
                 disabled={loadingModels}
                 onClick={() => void handleRefreshModels()}
-                className="inline-flex items-center gap-1 rounded-lg bg-[#0F4C81]/10 px-2 py-1 text-[11px] font-semibold text-[#0F4C81] disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-full bg-[#0F4C81]/8 px-2.5 py-1 text-[11px] font-semibold text-[#0F4C81] disabled:opacity-50"
               >
                 <RefreshCw
                   className={`h-3 w-3 ${loadingModels ? 'animate-spin' : ''}`}
@@ -268,7 +270,7 @@ export function AiModelControls({
               <button
                 type="button"
                 onClick={() => setOpenPanel('none')}
-                className="p-0.5 text-slate-400"
+                className="p-0.5 text-zinc-400 hover:text-zinc-600"
               >
                 <X className="h-4 w-4" />
               </button>
@@ -295,19 +297,19 @@ export function AiModelControls({
 
           {models.length > 0 && (
             <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+              <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-zinc-400" />
               <input
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="筛选模型（如 gemini / deepseek / claude / gpt）"
-                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-2.5 text-xs outline-none focus:border-[#0F4C81] focus:bg-white"
+                className="w-full rounded-xl border border-black/[0.07] bg-[#F9F9F7] py-1.5 pl-8 pr-2.5 text-xs outline-none focus:border-[#0F4C81] focus:bg-white"
               />
             </div>
           )}
 
           {filteredModels.length > 0 ? (
-            <div className="max-h-48 space-y-1 overflow-y-auto pr-0.5">
+            <div className="max-h-48 space-y-0.5 overflow-y-auto pr-0.5">
               {filteredModels.map((m) => {
                 const selected = m === aiConfig.model.trim();
                 return (
@@ -317,8 +319,8 @@ export function AiModelControls({
                     onClick={() => void handleSelectModel(m)}
                     className={`flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left text-xs transition ${
                       selected
-                        ? 'bg-sky-50 font-bold text-[#0F4C81]'
-                        : 'text-slate-700 hover:bg-slate-50'
+                        ? 'bg-[#0F4C81]/8 font-semibold text-[#0F4C81]'
+                        : 'text-zinc-700 hover:bg-[#F6F6F3]'
                     }`}
                   >
                     <span className="truncate">{m}</span>
@@ -328,9 +330,9 @@ export function AiModelControls({
               })}
             </div>
           ) : (
-            <div className="rounded-xl bg-slate-50 py-3 text-center text-[11px] text-slate-400">
+            <div className="rounded-xl bg-[#F6F6F3] py-3 text-center text-[11px] text-zinc-400">
               {models.length === 0
-                ? '点击右上角「刷新列表」自动拉取当前端口全部模型，或在下方手动输入'
+                ? '点击右上角「刷新列表」拉取可用模型，或在下方手动输入'
                 : '没有匹配的模型名称'}
             </div>
           )}
@@ -341,19 +343,19 @@ export function AiModelControls({
               e.preventDefault();
               void handleSelectModel(customModel);
             }}
-            className="flex items-center gap-1.5 border-t border-slate-100 pt-2"
+            className="flex items-center gap-1.5 border-t border-black/[0.05] pt-2"
           >
             <input
               type="text"
               value={customModel}
               onChange={(e) => setCustomModel(e.target.value)}
-              placeholder="或直接输入自定义模型 ID"
-              className="min-w-0 flex-1 rounded-xl border border-slate-200 px-2.5 py-1.5 text-xs outline-none focus:border-[#0F4C81]"
+              placeholder="或输入自定义模型 ID"
+              className="min-w-0 flex-1 rounded-xl border border-black/[0.08] bg-[#F9F9F7] px-2.5 py-1.5 text-xs outline-none focus:border-[#0F4C81] focus:bg-white"
             />
             <button
               type="submit"
               disabled={!customModel.trim()}
-              className="shrink-0 rounded-xl bg-[#0F4C81] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
+              className="shrink-0 rounded-xl bg-zinc-900 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-35"
             >
               使用
             </button>
@@ -363,15 +365,15 @@ export function AiModelControls({
 
       {/* Floating Reasoning Effort Picker Panel */}
       {openPanel === 'effort' && (
-        <div className="absolute inset-x-0 top-full z-40 mt-1.5 space-y-2 rounded-2xl border border-indigo-200 bg-white p-3 shadow-lg">
+        <div className="absolute inset-x-0 top-full z-40 mt-1.5 space-y-2 rounded-2xl border border-black/[0.08] bg-white p-3 shadow-lg">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-slate-800">
+            <span className="text-xs font-bold text-zinc-900">
               思考强度（Reasoning Effort）
             </span>
             <button
               type="button"
               onClick={() => setOpenPanel('none')}
-              className="p-0.5 text-slate-400"
+              className="p-0.5 text-zinc-400 hover:text-zinc-600"
             >
               <X className="h-4 w-4" />
             </button>
@@ -386,18 +388,20 @@ export function AiModelControls({
                   onClick={() => void handleSelectEffort(opt.id)}
                   className={`rounded-xl border px-2.5 py-2 text-left transition ${
                     active
-                      ? 'border-indigo-500 bg-indigo-50 text-indigo-800'
-                      : 'border-slate-200 bg-slate-50/70 text-slate-700'
+                      ? 'border-zinc-900 bg-zinc-900 text-white'
+                      : 'border-black/[0.06] bg-[#F9F9F7] text-zinc-700'
                   }`}
                 >
-                  <div className="text-xs font-bold">{opt.label}</div>
-                  <div className="mt-0.5 text-[10px] opacity-75">{opt.desc}</div>
+                  <div className="text-xs font-semibold">{opt.label}</div>
+                  <div className={`mt-0.5 text-[10px] ${active ? 'text-zinc-300' : 'text-zinc-400'}`}>
+                    {opt.desc}
+                  </div>
                 </button>
               );
             })}
           </div>
-          <p className="text-[10px] text-slate-400">
-            选「默认」时不附带参数（兼容全部普通模型）；选低/中/高时发送标准 reasoning_effort 参数，适用于支持思考强度的推理模型。
+          <p className="text-[10px] text-zinc-400">
+            选「默认」不附加参数；选低/中/高时发送 reasoning_effort 参数，适配支持思考强度的推理模型。
           </p>
         </div>
       )}

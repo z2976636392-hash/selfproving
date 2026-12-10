@@ -710,41 +710,48 @@ export function AiExplainPage({
           <button
             type="button"
             onClick={onOpenAiSettings}
-            className="flex w-full items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-left"
+            className="apple-card flex w-full items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left transition active:scale-[0.99]"
           >
-            <div className="flex items-start gap-2">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-              <div className="text-xs text-amber-900">
-                <div className="font-semibold">尚未填写 AI 接口与 Key</div>
-                <div className="text-[11px] text-amber-700">
-                  点此先去设置页填写接口；上传 PDF/Word/打字支持所有模型，拍照识图需视觉模型
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertCircle className="h-4 w-4 shrink-0 text-amber-500" />
+              <div className="min-w-0">
+                <div className="truncate text-xs font-semibold text-zinc-900">
+                  尚未填写 AI 接口与 Key
+                </div>
+                <div className="truncate text-[10px] text-zinc-400">
+                  点击前往「我的 → AI 助教接口」填入配置
                 </div>
               </div>
             </div>
-            <Settings className="h-4 w-4 shrink-0 text-amber-700" />
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-zinc-900 px-2.5 py-1 text-[10px] font-semibold text-white">
+              <Settings className="h-3 w-3" />
+              去配置
+            </span>
           </button>
         )}
 
         {/* Floating History Drawer */}
         {showHistory && (
-          <div className="absolute inset-x-0 top-full z-40 mt-1.5 space-y-1.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-lg">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+          <div className="absolute inset-x-0 top-full z-40 mt-1.5 space-y-2 rounded-2xl border border-black/[0.08] bg-white p-3 shadow-lg">
+            <div className="flex items-center justify-between text-xs font-bold text-zinc-900">
               <span>AI 讲解历史（{explainSessions.length}）</span>
               <button type="button" onClick={() => setShowHistory(false)}>
-                <X className="h-4 w-4 text-slate-400" />
+                <X className="h-4 w-4 text-zinc-400" />
               </button>
             </div>
             {explainSessions.length === 0 ? (
-              <div className="py-3 text-center text-xs text-slate-400">暂无讲解记录</div>
+              <div className="rounded-xl bg-[#F6F6F3] py-3 text-center text-xs text-zinc-400">
+                暂无讲解记录
+              </div>
             ) : (
-              <div className="max-h-52 space-y-1 overflow-y-auto">
+              <div className="max-h-52 divide-y divide-black/[0.04] overflow-y-auto rounded-xl border border-black/[0.05]">
                 {explainSessions.map((sess) => (
                   <div
                     key={sess.id}
-                    className={`flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs ${
+                    className={`flex items-center justify-between px-2.5 py-2 text-xs ${
                       sess.id === activeSessionId
-                        ? 'bg-sky-50 font-semibold text-[#0F4C81]'
-                        : 'text-slate-600 hover:bg-slate-50'
+                        ? 'bg-[#0F4C81]/[0.06] font-semibold text-[#0F4C81]'
+                        : 'bg-white text-zinc-700 hover:bg-[#F9F9F7]'
                     }`}
                   >
                     <button
@@ -761,7 +768,7 @@ export function AiExplainPage({
                     <button
                       type="button"
                       onClick={() => handleDeleteSession(sess.id)}
-                      className="p-1 text-slate-300 hover:text-rose-500"
+                      className="p-1 text-zinc-300 hover:text-rose-500"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -781,59 +788,55 @@ export function AiExplainPage({
           className="h-full space-y-3 overflow-y-auto overscroll-contain py-3"
         >
         {currentMessages.length === 0 && !isStreaming ? (
-          <div className="space-y-3">
-            {/* Big Three Action Cards: Camera / Gallery / Upload File */}
-            <div className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-2xs">
-              <div className="text-sm font-bold text-slate-800">
+          <div className="space-y-4 pt-2">
+            {/* Editorial Minimalist Welcome */}
+            <div className="px-1 text-center">
+              <div className="text-base font-bold tracking-tight text-zinc-900">
                 拍题、传资料，或直接打字提问
               </div>
-              <p className="mt-0.5 text-xs text-slate-500">
-                支持拍照拍手写题、上传 PDF / Word（.docx）/ TXT / Markdown 试卷或讲义，解析后可继续多轮追问
+              <p className="mt-1 text-[11px] text-zinc-400">
+                支持手写拍照与 PDF / Word / TXT / Markdown 讲义本地解析
               </p>
-
-              <div className="mt-3 grid grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={handleTakePhoto}
-                  className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-[#0F4C81] py-3.5 text-white shadow-sm shadow-[#0F4C81]/20 active:scale-95"
-                >
-                  <Camera className="h-5 w-5" />
-                  <span className="text-xs font-bold">拍照讲题</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handlePickGallery}
-                  className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-sky-200 bg-sky-50/80 py-3.5 text-[#0F4C81] active:scale-95"
-                >
-                  <ImageIcon className="h-5 w-5" />
-                  <span className="text-xs font-bold">相册选图</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-amber-200 bg-amber-50/80 py-3.5 text-amber-800 active:scale-95"
-                >
-                  <Paperclip className="h-5 w-5" />
-                  <span className="text-xs font-bold">上传文件</span>
-                </button>
-              </div>
-              <div className="mt-2.5 text-center text-[11px] text-slate-400">
-                文档本地解析：PDF · Word (.docx) · TXT · Markdown · CSV · 代码文件
-              </div>
             </div>
 
-            {/* Quick Prompts */}
-            <div className="rounded-3xl border border-slate-200/70 bg-white p-4">
-              <div className="text-[11px] font-semibold text-slate-400">
-                常用讲解追问话术（点击填入输入框）
-              </div>
-              <div className="mt-2 space-y-1.5">
+            {/* Clean Monochrome 3-Action Grid */}
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={handleTakePhoto}
+                className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-zinc-900 py-3.5 text-white shadow-2xs active:scale-95"
+              >
+                <Camera className="h-4 w-4" />
+                <span className="text-xs font-semibold">拍照讲题</span>
+              </button>
+              <button
+                type="button"
+                onClick={handlePickGallery}
+                className="apple-card flex flex-col items-center justify-center gap-1.5 rounded-2xl py-3.5 text-zinc-800 active:scale-95"
+              >
+                <ImageIcon className="h-4 w-4 text-[#0F4C81]" />
+                <span className="text-xs font-semibold">相册选图</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="apple-card flex flex-col items-center justify-center gap-1.5 rounded-2xl py-3.5 text-zinc-800 active:scale-95"
+              >
+                <Paperclip className="h-4 w-4 text-[#0F4C81]" />
+                <span className="text-xs font-semibold">上传文件</span>
+              </button>
+            </div>
+
+            {/* Quick Prompts Inset List */}
+            <div className="space-y-1.5">
+              <div className="apple-section-label">常用讲解追问话术</div>
+              <div className="apple-card overflow-hidden rounded-2xl divide-y divide-black/[0.05]">
                 {AI_PERSONAS.explain.quickPrompts.map((qp, i) => (
                   <button
                     key={i}
                     type="button"
                     onClick={() => setInputText(qp)}
-                    className="block w-full rounded-2xl border border-slate-200/70 bg-slate-50/70 px-3 py-2 text-left text-xs text-slate-700 active:bg-sky-50"
+                    className="block w-full px-3.5 py-2.5 text-left text-xs text-zinc-700 transition active:bg-[#F6F6F3]"
                   >
                     {qp}
                   </button>
@@ -849,10 +852,10 @@ export function AiExplainPage({
                 className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
               >
                 <div
-                  className={`min-w-0 max-w-[92%] overflow-x-hidden rounded-3xl px-3.5 py-2.5 ${
+                  className={`min-w-0 max-w-[92%] overflow-x-hidden px-3.5 py-2.5 ${
                     msg.role === 'user'
-                      ? 'rounded-br-md bg-[#0F4C81] text-white'
-                      : 'rounded-bl-md border border-slate-200/80 bg-white text-slate-800 shadow-2xs'
+                      ? 'rounded-2xl rounded-br-sm bg-zinc-900 text-white'
+                      : 'apple-card rounded-2xl rounded-bl-sm text-zinc-900'
                   }`}
                 >
                   {/* Attachments inside User Message */}
@@ -875,12 +878,12 @@ export function AiExplainPage({
                         ) : (
                           <div
                             key={att.id}
-                            className="flex items-center gap-2 rounded-xl bg-white/15 px-2.5 py-2 text-xs text-white"
+                            className="flex items-center gap-2 rounded-xl bg-white/12 px-2.5 py-2 text-xs text-white"
                           >
-                            <FileText className="h-4 w-4 shrink-0 text-amber-200" />
+                            <FileText className="h-4 w-4 shrink-0 text-zinc-200" />
                             <div className="min-w-0 flex-1">
                               <div className="truncate font-semibold">{att.name}</div>
-                              <div className="text-[10px] text-sky-100">
+                              <div className="text-[10px] text-zinc-300">
                                 {formatFileSize(att.size)}
                                 {att.pageCount ? ` · ${att.pageCount} 页` : ''}
                                 {att.extractedText
@@ -915,17 +918,17 @@ export function AiExplainPage({
                   ) : (
                     <>
                       {msg.reasoning && (
-                        <details className="mb-2 rounded-xl border border-indigo-100 bg-indigo-50/60 px-2.5 py-1.5 text-[11px] text-indigo-900">
-                          <summary className="cursor-pointer font-semibold text-indigo-700">
+                        <details className="mb-2 rounded-xl bg-[#F6F6F3] px-2.5 py-1.5 text-[11px] text-zinc-600">
+                          <summary className="cursor-pointer font-semibold text-zinc-700">
                             查看思考过程（{msg.reasoning.length} 字）
                           </summary>
-                          <div className="mt-1.5 whitespace-pre-wrap border-t border-indigo-100 pt-1.5 text-[11px] leading-relaxed text-slate-600">
+                          <div className="mt-1.5 whitespace-pre-wrap border-t border-black/[0.06] pt-1.5 text-[11px] leading-relaxed text-zinc-500">
                             {msg.reasoning}
                           </div>
                         </details>
                       )}
                       <MarkdownMath content={msg.content} className="text-xs" />
-                      <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-1.5 text-[11px] text-slate-400">
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2.5 border-t border-black/[0.05] pt-2 text-[11px] text-zinc-400">
                         <button
                           type="button"
                           onClick={() => {
@@ -979,11 +982,11 @@ export function AiExplainPage({
 
             {isStreaming && (
               <div className="flex justify-start">
-                <div className="min-w-0 max-w-[92%] overflow-x-hidden rounded-3xl rounded-bl-md border border-sky-200 bg-white px-3.5 py-2.5 text-slate-800 shadow-2xs">
+                <div className="apple-card min-w-0 max-w-[92%] overflow-x-hidden rounded-2xl rounded-bl-sm px-3.5 py-2.5 text-zinc-900">
                   {streamingReasoning && (
-                    <div className="mb-2 rounded-xl bg-indigo-50/70 px-2.5 py-1.5 text-[11px] text-indigo-800">
-                      <div className="font-semibold">深度思考中...</div>
-                      <div className="mt-1 max-h-24 overflow-y-auto whitespace-pre-wrap text-slate-600">
+                    <div className="mb-2 rounded-xl bg-[#F6F6F3] px-2.5 py-1.5 text-[11px] text-zinc-600">
+                      <div className="font-semibold text-zinc-700">深度思考中...</div>
+                      <div className="mt-1 max-h-24 overflow-y-auto whitespace-pre-wrap text-zinc-500">
                         {streamingReasoning}
                       </div>
                     </div>
@@ -991,7 +994,7 @@ export function AiExplainPage({
                   {streamingContent ? (
                     <MarkdownMath content={streamingContent} className="text-xs" />
                   ) : (
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-zinc-400">
                       {streamingReasoning ? '整理最终讲解...' : '正在审题并组织讲解...'}
                     </span>
                   )}
@@ -1008,7 +1011,7 @@ export function AiExplainPage({
         )}
 
         {toastMsg && (
-          <div className="space-y-1.5 rounded-2xl bg-slate-800 px-3 py-2 text-center text-xs text-white">
+          <div className="space-y-1.5 rounded-2xl bg-zinc-900 px-3 py-2 text-center text-xs text-white">
             <div>{toastMsg}</div>
             {lastSavedMistakeId && (
               <div className="flex flex-wrap justify-center gap-1">
@@ -1034,7 +1037,7 @@ export function AiExplainPage({
             type="button"
             onClick={scrollToBottom}
             aria-label="回到底部"
-            className="absolute bottom-3 right-1 z-20 inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white/95 px-2.5 py-1.5 text-[11px] font-semibold text-[#0F4C81] shadow-md backdrop-blur-xs active:scale-95"
+            className="apple-card absolute bottom-3 right-1 z-20 inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold text-[#0F4C81] shadow-md active:scale-95"
           >
             <ArrowDown className="h-3.5 w-3.5" />
             回到底部
@@ -1079,7 +1082,7 @@ export function AiExplainPage({
 
       {/* Pinned Bottom Composer */}
       <div className="shrink-0 pt-2 pb-1">
-        <div className="rounded-3xl border border-slate-200/90 bg-white p-2.5 shadow-md">
+        <div className="apple-card rounded-2xl p-2">
         {/* Pending Attachments Preview Strip */}
         {(pendingAttachments.length > 0 || isParsingFile) && (
           <div className="no-scrollbar mb-2 flex items-center gap-2 overflow-x-auto pb-1">
@@ -1090,13 +1093,13 @@ export function AiExplainPage({
                     src={att.dataUrl}
                     alt={att.name}
                     onClick={() => setPreviewImage(att.dataUrl ?? null)}
-                    className="h-14 w-14 cursor-pointer rounded-xl border border-slate-200 object-cover"
+                    className="h-14 w-14 cursor-pointer rounded-xl border border-black/[0.08] object-cover"
                   />
                   <button
                     type="button"
                     onClick={() => handleRemoveAttachment(att.id)}
                     aria-label="移除图片"
-                    className="absolute -right-1.5 -top-1.5 rounded-full bg-slate-800 p-0.5 text-white"
+                    className="absolute -right-1.5 -top-1.5 rounded-full bg-zinc-900 p-0.5 text-white"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -1104,14 +1107,14 @@ export function AiExplainPage({
               ) : (
                 <div
                   key={att.id}
-                  className="relative flex max-w-[200px] shrink-0 items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-2.5 py-1.5 pr-6"
+                  className="relative flex max-w-[200px] shrink-0 items-center gap-2 rounded-xl border border-black/[0.07] bg-[#F6F6F3] px-2.5 py-1.5 pr-6"
                 >
-                  <FileText className="h-4 w-4 shrink-0 text-amber-700" />
+                  <FileText className="h-4 w-4 shrink-0 text-[#0F4C81]" />
                   <div className="min-w-0">
-                    <div className="truncate text-[11px] font-semibold text-slate-800">
+                    <div className="truncate text-[11px] font-semibold text-zinc-900">
                       {att.name}
                     </div>
-                    <div className="text-[10px] text-slate-500">
+                    <div className="text-[10px] text-zinc-400">
                       {formatFileSize(att.size)}
                       {att.pageCount ? ` · ${att.pageCount}页` : ''}
                       {att.extractedText ? ` · ${att.extractedText.length}字` : ''}
@@ -1121,7 +1124,7 @@ export function AiExplainPage({
                     type="button"
                     onClick={() => handleRemoveAttachment(att.id)}
                     aria-label="移除文件"
-                    className="absolute right-1.5 top-1.5 rounded-full bg-slate-700/80 p-0.5 text-white"
+                    className="absolute right-1.5 top-1.5 rounded-full bg-zinc-800 p-0.5 text-white"
                   >
                     <X className="h-2.5 w-2.5" />
                   </button>
@@ -1129,7 +1132,7 @@ export function AiExplainPage({
               ),
             )}
             {isParsingFile && (
-              <div className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-slate-100 px-3 py-2 text-xs text-slate-600">
+              <div className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#F6F6F3] px-3 py-2 text-xs text-zinc-600">
                 <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0F4C81]" />
                 解析文件中...
               </div>
@@ -1137,7 +1140,7 @@ export function AiExplainPage({
           </div>
         )}
 
-        <div className="space-y-2">
+        <div className="space-y-1.5">
           <textarea
             rows={2}
             value={inputText}
@@ -1149,36 +1152,36 @@ export function AiExplainPage({
               }
             }}
             placeholder="打字提问或补充说明（支持拍照 / 传文件后继续追问）..."
-            className="max-h-28 w-full resize-none rounded-2xl bg-slate-50/80 px-3 py-2 text-xs leading-relaxed text-slate-800 outline-none focus:bg-white focus:ring-1 focus:ring-[#0F4C81]/30"
+            className="max-h-28 w-full resize-none rounded-xl bg-[#F9F9F7] px-3 py-2 text-xs leading-relaxed text-zinc-900 outline-none focus:bg-white focus:ring-1 focus:ring-[#0F4C81]/25"
           />
 
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={handleTakePhoto}
-                className="inline-flex items-center gap-1 rounded-xl bg-slate-100 px-2.5 py-1.5 text-[11px] font-medium text-[#0F4C81] active:bg-slate-200"
+                className="inline-flex items-center gap-1 rounded-full bg-[#F6F6F3] px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 active:bg-zinc-200"
                 aria-label="拍照讲题"
               >
-                <Camera className="h-3.5 w-3.5" />
+                <Camera className="h-3.5 w-3.5 text-[#0F4C81]" />
                 拍照
               </button>
               <button
                 type="button"
                 onClick={handlePickGallery}
-                className="inline-flex items-center gap-1 rounded-xl bg-slate-100 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 active:bg-slate-200"
+                className="inline-flex items-center gap-1 rounded-full bg-[#F6F6F3] px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 active:bg-zinc-200"
                 aria-label="从相册选图"
               >
-                <ImageIcon className="h-3.5 w-3.5" />
+                <ImageIcon className="h-3.5 w-3.5 text-[#0F4C81]" />
                 图片
               </button>
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1 rounded-xl bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-800 active:bg-amber-100"
+                className="inline-flex items-center gap-1 rounded-full bg-[#F6F6F3] px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 active:bg-zinc-200"
                 aria-label="上传文档文件"
               >
-                <Paperclip className="h-3.5 w-3.5" />
+                <Paperclip className="h-3.5 w-3.5 text-[#0F4C81]" />
                 文件
               </button>
             </div>
@@ -1187,7 +1190,7 @@ export function AiExplainPage({
               <button
                 type="button"
                 onClick={() => abortRef.current?.abort()}
-                className="inline-flex items-center gap-1 rounded-xl bg-rose-500 px-3.5 py-1.5 text-xs font-semibold text-white"
+                className="inline-flex items-center gap-1 rounded-full bg-rose-500 px-3.5 py-1.5 text-xs font-semibold text-white"
                 aria-label="停止生成"
               >
                 <Square className="h-3 w-3 fill-current" />
@@ -1198,7 +1201,7 @@ export function AiExplainPage({
                 type="button"
                 onClick={() => void handleSend()}
                 disabled={(!inputText.trim() && pendingAttachments.length === 0) || isParsingFile}
-                className="inline-flex items-center gap-1 rounded-xl bg-[#0F4C81] px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-40"
+                className="inline-flex items-center gap-1 rounded-full bg-zinc-900 px-3.5 py-1.5 text-xs font-semibold text-white disabled:opacity-35"
                 aria-label="发送讲解请求"
               >
                 <Send className="h-3.5 w-3.5" />

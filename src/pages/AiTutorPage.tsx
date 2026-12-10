@@ -558,41 +558,48 @@ export function AiTutorPage({
           <button
             type="button"
             onClick={onOpenAiSettings}
-            className="flex w-full items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-left"
+            className="apple-card flex w-full items-center justify-between gap-2 rounded-2xl px-3 py-2 text-left transition active:scale-[0.99]"
           >
-            <div className="flex items-start gap-2">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-              <div className="text-xs text-amber-900">
-                <div className="font-semibold">尚未填写 AI 接口地址与 API Key</div>
-                <div className="text-[11px] text-amber-700">
-                  点此前往「我的 → AI 多端口接口配置」自行填入 OpenAI 兼容接口
+            <div className="flex min-w-0 items-center gap-2">
+              <AlertCircle className="h-4 w-4 shrink-0 text-amber-500" />
+              <div className="min-w-0">
+                <div className="truncate text-xs font-semibold text-zinc-900">
+                  尚未填写 AI 接口地址与 API Key
+                </div>
+                <div className="truncate text-[10px] text-zinc-400">
+                  点此前往「我的 → AI 助教接口」填入兼容接口
                 </div>
               </div>
             </div>
-            <Settings className="h-4 w-4 shrink-0 text-amber-700" />
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-zinc-900 px-2.5 py-1 text-[10px] font-semibold text-white">
+              <Settings className="h-3 w-3" />
+              去配置
+            </span>
           </button>
         )}
 
         {/* Floating Session History Drawer */}
         {showHistory && (
-          <div className="absolute inset-x-0 top-full z-40 mt-1.5 space-y-1.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-lg">
-            <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+          <div className="absolute inset-x-0 top-full z-40 mt-1.5 space-y-2 rounded-2xl border border-black/[0.08] bg-white p-3 shadow-lg">
+            <div className="flex items-center justify-between text-xs font-bold text-zinc-900">
               <span>本地对话历史（{sortedSessions.length}）</span>
               <button type="button" onClick={() => setShowHistory(false)}>
-                <X className="h-4 w-4 text-slate-400" />
+                <X className="h-4 w-4 text-zinc-400" />
               </button>
             </div>
             {sortedSessions.length === 0 ? (
-              <div className="py-3 text-center text-xs text-slate-400">暂无历史对话</div>
+              <div className="rounded-xl bg-[#F6F6F3] py-3 text-center text-xs text-zinc-400">
+                暂无历史对话
+              </div>
             ) : (
-              <div className="max-h-52 space-y-1 overflow-y-auto">
+              <div className="max-h-52 divide-y divide-black/[0.04] overflow-y-auto rounded-xl border border-black/[0.05]">
                 {sortedSessions.map((sess) => (
                   <div
                     key={sess.id}
-                    className={`flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs ${
+                    className={`flex items-center justify-between px-2.5 py-2 text-xs ${
                       sess.id === activeSessionId
-                        ? 'bg-sky-50 font-semibold text-[#0F4C81]'
-                        : 'text-slate-600 hover:bg-slate-50'
+                        ? 'bg-[#0F4C81]/[0.06] font-semibold text-[#0F4C81]'
+                        : 'bg-white text-zinc-700 hover:bg-[#F9F9F7]'
                     }`}
                   >
                     <button
@@ -605,7 +612,7 @@ export function AiTutorPage({
                       }}
                       className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
                     >
-                      <span className="shrink-0 rounded bg-slate-100 px-1 py-0.5 text-[10px]">
+                      <span className="shrink-0 rounded bg-zinc-100 px-1.5 py-0.5 text-[10px] text-zinc-600">
                         {AI_PERSONAS[sess.personaId]?.shortName ?? 'AI'}
                       </span>
                       <span className="truncate">{sess.title}</span>
@@ -613,7 +620,7 @@ export function AiTutorPage({
                     <button
                       type="button"
                       onClick={() => handleDeleteSession(sess.id)}
-                      className="p-1 text-slate-300 hover:text-rose-500"
+                      className="p-1 text-zinc-300 hover:text-rose-500"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -633,31 +640,36 @@ export function AiTutorPage({
           className="h-full space-y-3 overflow-y-auto overscroll-contain py-3"
         >
         {currentMessages.length === 0 && !isStreaming ? (
-          <div className="space-y-3 rounded-3xl border border-slate-200/70 bg-white p-4">
-            <div className="text-sm font-bold text-slate-800">
-              {currentPersona.name}
-            </div>
-            <p className="text-xs text-slate-500">{currentPersona.description}</p>
-            <div className="space-y-2 pt-1">
-              <div className="text-[11px] font-semibold text-slate-400">
-                快捷提问（点击填入或直接发送）
+          <div className="space-y-4 pt-2">
+            <div className="px-1 text-center">
+              <div className="text-base font-bold tracking-tight text-zinc-900">
+                {currentPersona.name}
               </div>
-              {currentPersona.quickPrompts.map((qp, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => {
-                    if (aiConfigError) {
-                      setInputText(qp);
-                    } else {
-                      void handleSend(qp);
-                    }
-                  }}
-                  className="block w-full rounded-2xl border border-slate-200/80 bg-slate-50/70 px-3 py-2.5 text-left text-xs text-slate-700 transition active:bg-sky-50"
-                >
-                  {qp}
-                </button>
-              ))}
+              <p className="mt-1 text-[11px] text-zinc-400">
+                {currentPersona.description}
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="apple-section-label">快捷提问（点击发送或填入）</div>
+              <div className="apple-card overflow-hidden rounded-2xl divide-y divide-black/[0.05]">
+                {currentPersona.quickPrompts.map((qp, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => {
+                      if (aiConfigError) {
+                        setInputText(qp);
+                      } else {
+                        void handleSend(qp);
+                      }
+                    }}
+                    className="block w-full px-3.5 py-2.5 text-left text-xs text-zinc-700 transition active:bg-[#F6F6F3]"
+                  >
+                    {qp}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         ) : (
@@ -668,10 +680,10 @@ export function AiTutorPage({
                 className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
               >
                 <div
-                  className={`min-w-0 max-w-[92%] overflow-x-hidden rounded-3xl px-3.5 py-2.5 ${
+                  className={`min-w-0 max-w-[92%] overflow-x-hidden px-3.5 py-2.5 ${
                     msg.role === 'user'
-                      ? 'rounded-br-md bg-[#0F4C81] text-white'
-                      : 'rounded-bl-md border border-slate-200/80 bg-white text-slate-800 shadow-2xs'
+                      ? 'rounded-2xl rounded-br-sm bg-zinc-900 text-white'
+                      : 'apple-card rounded-2xl rounded-bl-sm text-zinc-900'
                   }`}
                 >
                   {msg.imageDataUrl && (
@@ -688,17 +700,17 @@ export function AiTutorPage({
                   ) : (
                     <>
                       {msg.reasoning && (
-                        <details className="mb-2 rounded-xl border border-indigo-100 bg-indigo-50/60 px-2.5 py-1.5 text-[11px] text-indigo-900">
-                          <summary className="cursor-pointer font-semibold text-indigo-700">
+                        <details className="mb-2 rounded-xl bg-[#F6F6F3] px-2.5 py-1.5 text-[11px] text-zinc-600">
+                          <summary className="cursor-pointer font-semibold text-zinc-700">
                             查看思考过程（{msg.reasoning.length} 字）
                           </summary>
-                          <div className="mt-1.5 whitespace-pre-wrap border-t border-indigo-100 pt-1.5 text-[11px] leading-relaxed text-slate-600">
+                          <div className="mt-1.5 whitespace-pre-wrap border-t border-black/[0.06] pt-1.5 text-[11px] leading-relaxed text-zinc-500">
                             {msg.reasoning}
                           </div>
                         </details>
                       )}
                       <MarkdownMath content={msg.content} className="text-xs" />
-                      <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-1.5 text-[11px] text-slate-400">
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2.5 border-t border-black/[0.05] pt-2 text-[11px] text-zinc-400">
                         <button
                           type="button"
                           onClick={() => {
@@ -752,11 +764,11 @@ export function AiTutorPage({
 
             {isStreaming && (
               <div className="flex justify-start">
-                <div className="min-w-0 max-w-[92%] overflow-x-hidden rounded-3xl rounded-bl-md border border-sky-200 bg-white px-3.5 py-2.5 text-slate-800 shadow-2xs">
+                <div className="apple-card min-w-0 max-w-[92%] overflow-x-hidden rounded-2xl rounded-bl-sm px-3.5 py-2.5 text-zinc-900">
                   {streamingReasoning && (
-                    <div className="mb-2 rounded-xl bg-indigo-50/70 px-2.5 py-1.5 text-[11px] text-indigo-800">
-                      <div className="font-semibold">深度思考中...</div>
-                      <div className="mt-1 max-h-24 overflow-y-auto whitespace-pre-wrap text-slate-600">
+                    <div className="mb-2 rounded-xl bg-[#F6F6F3] px-2.5 py-1.5 text-[11px] text-zinc-600">
+                      <div className="font-semibold text-zinc-700">深度思考中...</div>
+                      <div className="mt-1 max-h-24 overflow-y-auto whitespace-pre-wrap text-zinc-500">
                         {streamingReasoning}
                       </div>
                     </div>
@@ -764,7 +776,7 @@ export function AiTutorPage({
                   {streamingContent ? (
                     <MarkdownMath content={streamingContent} className="text-xs" />
                   ) : (
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-zinc-400">
                       {streamingReasoning ? '整理最终回答...' : '思考推导中...'}
                     </span>
                   )}
@@ -781,7 +793,7 @@ export function AiTutorPage({
         )}
 
         {toastMsg && (
-          <div className="rounded-xl bg-slate-800 px-3 py-1.5 text-center text-xs text-white">
+          <div className="rounded-xl bg-zinc-900 px-3 py-1.5 text-center text-xs text-white">
             {toastMsg}
           </div>
         )}
@@ -793,7 +805,7 @@ export function AiTutorPage({
             type="button"
             onClick={scrollToBottom}
             aria-label="回到底部"
-            className="absolute bottom-3 right-1 z-20 inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white/95 px-2.5 py-1.5 text-[11px] font-semibold text-[#0F4C81] shadow-md backdrop-blur-xs active:scale-95"
+            className="apple-card absolute bottom-3 right-1 z-20 inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold text-[#0F4C81] shadow-md active:scale-95"
           >
             <ArrowDown className="h-3.5 w-3.5" />
             回到底部
@@ -803,18 +815,18 @@ export function AiTutorPage({
 
       {/* Pinned Bottom Composer Bar */}
       <div className="shrink-0 pt-2 pb-1">
-        <div className="rounded-3xl border border-slate-200/90 bg-white p-2.5 shadow-md">
+        <div className="apple-card rounded-2xl p-2">
         {attachedImage && (
           <div className="relative mb-2 inline-block">
             <img
               src={attachedImage}
               alt="待发送图片"
-              className="h-16 rounded-xl border border-slate-200 object-cover"
+              className="h-16 rounded-xl border border-black/[0.08] object-cover"
             />
             <button
               type="button"
               onClick={() => setAttachedImage(undefined)}
-              className="absolute -right-1.5 -top-1.5 rounded-full bg-slate-800 p-0.5 text-white"
+              className="absolute -right-1.5 -top-1.5 rounded-full bg-zinc-900 p-0.5 text-white"
             >
               <X className="h-3 w-3" />
             </button>
@@ -833,11 +845,11 @@ export function AiTutorPage({
           <button
             type="button"
             onClick={handleAttachPhoto}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-slate-100 text-slate-600 active:bg-slate-200"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F6F6F3] text-zinc-600 active:bg-zinc-200"
             aria-label="附带题目图片"
             title="附带题目图片（需所选模型支持识图）"
           >
-            <Camera className="h-4 w-4" />
+            <Camera className="h-4 w-4 text-[#0F4C81]" />
           </button>
 
           <textarea
@@ -851,27 +863,27 @@ export function AiTutorPage({
               }
             }}
             placeholder={`向${currentPersona.shortName}助教提问（支持粘贴题目或附带图片）...`}
-            className="max-h-28 min-h-[36px] flex-1 resize-none bg-transparent px-1 py-2 text-xs text-slate-800 outline-none"
+            className="max-h-28 min-h-[32px] flex-1 resize-none bg-transparent px-1 py-1.5 text-xs text-zinc-900 outline-none"
           />
 
           {isStreaming ? (
             <button
               type="button"
               onClick={handleStopStream}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-rose-500 text-white"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-500 text-white"
               aria-label="停止生成"
             >
-              <Square className="h-3.5 w-3.5 fill-current" />
+              <Square className="h-3 w-3 fill-current" />
             </button>
           ) : (
             <button
               type="button"
               onClick={() => void handleSend()}
               disabled={!inputText.trim() && !attachedImage}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[#0F4C81] text-white disabled:opacity-40"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-white disabled:opacity-35"
               aria-label="发送消息"
             >
-              <Send className="h-4 w-4" />
+              <Send className="h-3.5 w-3.5" />
             </button>
           )}
         </div>
