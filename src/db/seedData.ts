@@ -46,6 +46,8 @@ export function createDefaultSettings(): AppSettings {
       includeProgressContext: true,
       reasoningEffort: 'auto',
       availableModels: [],
+      endpoints: [],
+      activeEndpointId: '',
     },
     otaConfig: createDefaultOtaConfig(),
   };
