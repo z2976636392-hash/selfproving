@@ -59,6 +59,8 @@ export default function App() {
   const mathMethods = useLiveQuery(() => db.mathMethods.toArray(), []) ?? [];
   const mechCardProgress =
     useLiveQuery(() => db.mechCardProgress.toArray(), []) ?? [];
+  const englishJournalProgress =
+    useLiveQuery(() => db.englishJournalProgress.toArray(), []) ?? [];
 
   const dueReviewCount = useMemo(() => {
     const now = Date.now();
@@ -213,6 +215,7 @@ export default function App() {
               mathExamRecords={mathExamRecords}
               mathMethods={mathMethods}
               mechCardProgress={mechCardProgress}
+              englishJournalProgress={englishJournalProgress}
               onAskAi={handleAskAi}
             />
           )}

@@ -5,6 +5,7 @@ import type {
   Chapter,
   ChatMessage,
   ChatSession,
+  EnglishJournalProgress,
   Flashcard,
   FocusSession,
   MathExamRecord,
@@ -39,6 +40,7 @@ export class KaoyanDatabase extends Dexie {
   mathExamRecords!: Table<MathExamRecord, string>;
   mathMethods!: Table<MathMethodItem, string>;
   mechCardProgress!: Table<MechCardProgress, string>;
+  englishJournalProgress!: Table<EnglishJournalProgress, string>;
 
   constructor(name = 'SiyuanKaoyanDB') {
     super(name);
@@ -129,6 +131,23 @@ export class KaoyanDatabase extends Dexie {
           await tx.table<Flashcard, string>('flashcards').bulkDelete(toDelete);
         }
       });
+    this.version(6).stores({
+      settings: 'id',
+      subjects: 'id, order, enabled',
+      chapters: 'id, subjectId, groupName, mastery, order',
+      tasks: 'id, subjectId, dateKey, completed, createdAt',
+      focusSessions: 'id, subjectId, dateKey, completedAt',
+      mistakes: 'id, subjectId, chapterId, errorReason, nextReviewAt, createdAt',
+      flashcards: 'id, subjectId, category, nextReviewAt, createdAt',
+      chatSessions: 'id, personaId, updatedAt',
+      chatMessages: 'id, sessionId, createdAt',
+      vocabProgress: 'wordId, book, unit, status, starred, nextReviewAt, lastDateKey',
+      mathFormulaProgress: 'formulaId, mastery, starred, updatedAt',
+      mathExamRecords: 'id, category, dateKey, createdAt',
+      mathMethods: 'id, groupName, createdAt',
+      mechCardProgress: 'cardId, book, mastery, starred, updatedAt',
+      englishJournalProgress: 'passageId, status, starred, updatedAt',
+    });
   }
 }
 
@@ -194,6 +213,7 @@ export async function exportDatabaseBackup(
     mathExamRecords,
     mathMethods,
     mechCardProgress,
+    englishJournalProgress,
   ] = await Promise.all([
     database.settings.toArray(),
     database.subjects.toArray(),
@@ -209,6 +229,7 @@ export async function exportDatabaseBackup(
     database.mathExamRecords.toArray(),
     database.mathMethods.toArray(),
     database.mechCardProgress.toArray(),
+    database.englishJournalProgress.toArray(),
   ]);
 
   const mistakes = includeImages
@@ -243,6 +264,7 @@ export async function exportDatabaseBackup(
       mathExamRecords,
       mathMethods,
       mechCardProgress,
+      englishJournalProgress,
     },
   };
 }
@@ -297,6 +319,7 @@ export async function importDatabaseBackup(
       database.mathExamRecords,
       database.mathMethods,
       database.mechCardProgress,
+      database.englishJournalProgress,
     ],
     async () => {
       await Promise.all([
@@ -314,6 +337,7 @@ export async function importDatabaseBackup(
         database.mathExamRecords.clear(),
         database.mathMethods.clear(),
         database.mechCardProgress.clear(),
+        database.englishJournalProgress.clear(),
       ]);
 
       const { data } = payload;
@@ -339,6 +363,9 @@ export async function importDatabaseBackup(
         database.mathMethods.bulkPut(Array.isArray(data.mathMethods) ? data.mathMethods : []),
         database.mechCardProgress.bulkPut(
           Array.isArray(data.mechCardProgress) ? data.mechCardProgress : [],
+        ),
+        database.englishJournalProgress.bulkPut(
+          Array.isArray(data.englishJournalProgress) ? data.englishJournalProgress : [],
         ),
       ]);
     },
@@ -381,6 +408,7 @@ export async function resetDatabaseToDefaults(database: KaoyanDatabase = db): Pr
       database.mathExamRecords,
       database.mathMethods,
       database.mechCardProgress,
+      database.englishJournalProgress,
     ],
     async () => {
       await Promise.all([
@@ -398,6 +426,7 @@ export async function resetDatabaseToDefaults(database: KaoyanDatabase = db): Pr
         database.mathExamRecords.clear(),
         database.mathMethods.clear(),
         database.mechCardProgress.clear(),
+        database.englishJournalProgress.clear(),
       ]);
     },
   );

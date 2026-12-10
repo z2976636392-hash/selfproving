@@ -42,6 +42,7 @@ import {
 } from '../data/mechData';
 import { enqueueFlashcardForReview } from '../utils/reviewQueue';
 import { applyMirrorUrl, compareVersions } from '../utils/otaUpdater';
+import { loadEnglishJournals, lookupJournalWord } from '../utils/journalLoader';
 import { formatConversationAsMarkdown, formatMistakesAsMarkdown } from '../utils/noteExport';
 import { computeRemainingSeconds } from '../utils/pomodoroStorage';
 import {
@@ -923,5 +924,50 @@ describe('专注热力图、防锁屏计时、笔记导出、流式增强与图�
     expect(mistakeCompressed?.imageDataUrl).toBe('data:image/jpeg;base64,SMALL');
 
     await testDb.delete();
+  });
+
+  it('完整无损加载 25 篇英语二外刊、583 词汇搭配、100 长难句，并支持红宝书词形还原点词与备份恢复', async () => {
+    const jData = await loadEnglishJournals();
+    expect(jData.passages.length).toBe(25);
+    expect(jData.patterns.length).toBe(12);
+    expect(jData.abstractNouns.length).toBe(12);
+    expect(jData.studyPlan.length).toBe(5);
+
+    const totalVocab = jData.passages.reduce((s, p) => s + p.vocab.length, 0);
+    const totalSentences = jData.passages.reduce((s, p) => s + p.sentences.length, 0);
+    expect(totalVocab).toBe(583);
+    expect(totalSentences).toBe(100);
+    expect(jData.passages[0].title).toBe('The Four-Day Week Experiment');
+    expect(jData.passages[24].title).toBe('The Psychology of Free Shipping');
+
+    // Stemming + Hongbaoshu lookup test
+    const vocabDataset = await loadHongbaoshuVocab();
+    const hbMap = new Map(vocabDataset.words.map((w) => [w.word.toLowerCase(), w]));
+    const lookup1 = lookupJournalWord('cancelled,', jData.passages[1].vocab, hbMap);
+    expect(lookup1.query).toBe('cancelled');
+    expect(lookup1.hongbaoshuMatch?.word.toLowerCase()).toBe('cancel');
+
+    const lookup2 = lookupJournalWord('generalise.', jData.passages[0].vocab, hbMap);
+    expect(lookup2.journalMatch?.term).toContain('generalise');
+
+    // Backup & restore preserves englishJournalProgress
+    const dbA = new KaoyanDatabase(`test-ej-a-${Date.now()}`);
+    const dbB = new KaoyanDatabase(`test-ej-b-${Date.now()}`);
+    await initializeDatabase(dbA);
+    await dbA.englishJournalProgress.put({
+      passageId: 'ej-01',
+      status: 'done',
+      starred: true,
+      note: 'less A than B 可用于图画作文结尾',
+      updatedAt: Date.now(),
+    });
+    const backup = await exportDatabaseBackup(dbA);
+    expect(backup.data.englishJournalProgress?.length).toBe(1);
+    await importDatabaseBackup(backup, dbB);
+    const restored = await dbB.englishJournalProgress.get('ej-01');
+    expect(restored?.status).toBe('done');
+    expect(restored?.starred).toBe(true);
+    await dbA.delete();
+    await dbB.delete();
   });
 });

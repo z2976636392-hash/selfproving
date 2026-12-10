@@ -12,11 +12,13 @@ import { MarkdownMath } from '../components/MarkdownMath';
 import { Math2Studio, type Math2SectionMode } from '../components/Math2Studio';
 import { MechStudio } from '../components/MechStudio';
 import { VocabTrainer } from '../components/VocabTrainer';
+import { JournalReader } from '../components/JournalReader';
 import {
   MASTERY_LABELS,
   type AiDraftPayload,
   type AiPersonaId,
   type Chapter,
+  type EnglishJournalProgress,
   type MasteryLevel,
   type MathExamRecord,
   type MathFormulaProgress,
@@ -35,6 +37,7 @@ interface SubjectsPageProps {
   mathExamRecords: MathExamRecord[];
   mathMethods: MathMethodItem[];
   mechCardProgress: MechCardProgress[];
+  englishJournalProgress: EnglishJournalProgress[];
   onAskAi: (draft: AiDraftPayload) => void;
 }
 
@@ -60,6 +63,7 @@ export function SubjectsPage({
   mathExamRecords,
   mathMethods,
   mechCardProgress,
+  englishJournalProgress,
   onAskAi,
 }: SubjectsPageProps) {
   const enabledSubjects = useMemo(
@@ -70,7 +74,7 @@ export function SubjectsPage({
     enabledSubjects[0]?.id ?? 'math2',
   );
   const [mathSubTab, setMathSubTab] = useState<'chapters' | Math2SectionMode>('formulas');
-  const [englishSubTab, setEnglishSubTab] = useState<'vocab' | 'chapters'>('vocab');
+  const [englishSubTab, setEnglishSubTab] = useState<'vocab' | 'journals' | 'chapters'>('vocab');
   const [mechSubTab, setMechSubTab] = useState<'principle' | 'design' | 'chapters'>('principle');
   const [expandedChapterId, setExpandedChapterId] = useState<string | null>(null);
   const [showAddChapter, setShowAddChapter] = useState(false);
@@ -265,9 +269,9 @@ export function SubjectsPage({
         </div>
       )}
 
-      {/* English II Sub-Mode Switcher: Hongbaoshu Word Trainer vs Chapters */}
+      {/* English II Sub-Mode Switcher: Hongbaoshu / 25 Journals / Chapters */}
       {selectedSubjectId === 'english2' && (
-        <div className="grid grid-cols-2 rounded-2xl bg-slate-200/70 p-1">
+        <div className="grid grid-cols-3 gap-1 rounded-2xl bg-slate-200/70 p-1">
           <button
             type="button"
             onClick={() => setEnglishSubTab('vocab')}
@@ -277,7 +281,18 @@ export function SubjectsPage({
                 : 'text-slate-600'
             }`}
           >
-            刷红宝书单词（6551词）
+            红宝书(6551)
+          </button>
+          <button
+            type="button"
+            onClick={() => setEnglishSubTab('journals')}
+            className={`rounded-xl py-2 text-xs font-bold transition ${
+              englishSubTab === 'journals'
+                ? 'bg-white text-teal-700 shadow-xs'
+                : 'text-slate-600'
+            }`}
+          >
+            外刊精读(25)
           </button>
           <button
             type="button"
@@ -288,7 +303,7 @@ export function SubjectsPage({
                 : 'text-slate-600'
             }`}
           >
-            英语二考纲章节
+            考纲章节
           </button>
         </div>
       )}
@@ -331,6 +346,11 @@ export function SubjectsPage({
         />
       ) : selectedSubjectId === 'english2' && englishSubTab === 'vocab' ? (
         <VocabTrainer vocabProgress={vocabProgress} onAskAi={onAskAi} />
+      ) : selectedSubjectId === 'english2' && englishSubTab === 'journals' ? (
+        <JournalReader
+          journalProgress={englishJournalProgress}
+          onAskAi={onAskAi}
+        />
       ) : selectedSubjectId === 'mech-design' && mechSubTab !== 'chapters' ? (
         <MechStudio
           book={mechSubTab}

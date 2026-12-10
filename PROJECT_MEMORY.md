@@ -2,7 +2,7 @@
 
 > 本文档保存在项目根目录 `d:\1\PROJECT_MEMORY.md`，新开对话时先阅读此文件即可 100% 恢复全部背景、偏好、最新进度与已踩坑记录，不会失忆。
 >
-> **最后更新**：2026-12-10 13:13
+> **最后更新**：2026-12-10 18:04
 
 ## 1. 用户与产品核心设定
 - **应用名称**：`selfproving`（包名 `com.xjtu.kaoyan.mech`）
@@ -25,7 +25,9 @@
 1. **今日**（`src/pages/DashboardPage.tsx`）：考研倒计时、**基于系统时间戳的防锁屏/切后台番茄计时器**（`src/utils/pomodoroStorage.ts`，完成震动与提示音）、**12 周专注热力图与连续打卡统计**、今日任务清单（支持昨日未完成一键顺延、明日顺延与常用学习模板导入）、到期复习提醒。
 2. **考纲**（`src/pages/SubjectsPage.tsx`）：
    - **数二**（`src/components/Math2Studio.tsx`）：公式结论（45 张，来源 `d:\purge\kaoyan\考研数学二_公式概念速查大全.md` → `src/data/math2Handbook.json`）、套路方法（内置 10 套 + 自定义）、模考真题（180 分钟计时 + 分数走势 SVG + 失分模块排行）、考纲章节。
-   - **英二**（`src/components/VocabTrainer.tsx`）：2027 考研英语红宝书全量 **6,551 词 / 59 单元** 懒加载离线库（来源 `d:\purge\kaoyan\hongbaoshu\2027考研英语红宝书_全部单词释义.md` → `src/data/hongbaoshu.json`），支持闪卡速刷、四选一测验、全书搜索与生词本。
+   - **英二**（`src/components/VocabTrainer.tsx` + `src/components/JournalReader.tsx`）：
+     - 2027 考研英语红宝书全量 **6,551 词 / 59 单元** 懒加载离线库（`src/data/hongbaoshu.json`），支持闪卡速刷、四选一测验、全书搜索与生词本。
+     - **外刊精读 25 篇**（来源 `d:\purge\考研英语二_外刊精读25篇_含重点词汇与长难句解析.md` → 懒加载分包 `src/data/englishJournals.json`）：含 25 篇原文、583 条词汇搭配、100 个长难句拆解、12 组写作高分句型与 12 个抽象名词；支持点按文中任意单词秒查红宝书/本篇释义并一键收进抽背本、逐段 AI 精讲出题、考场裸读/辅助模式切换及阅读进度/笔记存本地（`englishJournalProgress`）。
    - **机械**（`src/components/MechStudio.tsx`）：机械原理 **26 卡** + 机械设计 **39 卡**（共 65 张知识点记忆卡，来源 `d:\runse\机械原理-知识点与公式记忆卡.md` & `d:\runse\机械设计-知识点与公式记忆卡.md` → `src/data/mechCards.json`）、考纲章节。
    - **政治**及自定义科目：章节知识树与掌握度打卡。
 3. **复习**（`src/pages/ReviewPage.tsx`）：错题本（拍照/选图压缩存本地、**按错因筛选**、一键导出 Markdown 错题清单、支持点**「讲解变式」**直接带题图跳入 AI 讲解举一反三，或点「AI 助教」）+ **按需入队抽背本**（`src/utils/reviewQueue.ts`）。
@@ -38,7 +40,7 @@
 - **KaTeX 版本必须锁定 `^0.16.47`**（`package.json`）：`rehype-katex@7.0.1` 依赖 `katex@^0.16.0`（输出 `.base` / `.strut`）；若升到 `katex@0.19.x` 会把 CSS 类名改为 `.katex-base` / `.katex-strut`，导致全应用公式样式错配失效。目前已统一去重为单一 `katex@0.16.47`。
 - **全面数学公式预处理 `normalizeMathMarkdown()`**（`src/components/MarkdownMath.tsx`）：采用字符级扫描器，在严格保护围栏代码块、行内代码和已有 `$...$` 的前提下，自动规范单行/多行/行内嵌 `$$...$$`、`\[...\]`、`\(...\)`、粗体包裹公式以及裸 `\begin{aligned}...\end{aligned}` 等环境，且 `rehype-katex` 启用 `{ strict: false, throwOnError: false }`；配合消息气泡 `min-w-0 overflow-x-hidden` 与 `.katex-display` 手机端横向平滑滚动，彻底根治大模型输出 `\[...\]`/`\(...\)` 漏渲染或撑破气泡问题。
 - **机械记忆卡排版修复**（`src/data/mechCards.json`）：已修复 `mech-p-16` 4 空格误触发代码块、`mech-p-18`/`mech-p-26` 表格 `<br>` 原样裸露、`mech-p-19` 加粗未闭合，并将 `mech-d-24`/`mech-d-25` 齿轮弯曲/接触超长公式升格为可横向滑动的块级公式。全量 65 张机械卡 + 45 张数二卡均已写入 `src/test/core.test.ts` 回归测试（0 报错、0 裸 `$`、0 溢出）。
-- **Dexie 数据库版本**：当前为 `version(5)`（`src/db/database.ts`），含 14 张表（`v5` upgrade 负责一次性清理早期自动预填且未背过的旧默认卡片）。
+- **Dexie 数据库版本**：当前为 `version(6)`（`src/db/database.ts`），含 15 张表（`v5` upgrade 清理早期旧卡片，`v6` 新增 `englishJournalProgress` 同步支持全量 JSON 备份恢复）。
 - **安卓 WebView 防跨域**：中转站（如 `feiyuapi.top`）可能未配置 CORS；`src/utils/aiClient.ts` 在安卓原生环境自动对 `/models`、连通性测试及 `fetch` 失败时的对话走 `CapacitorHttp`，且裸域名自动补 `/v1`。
 - **热更新强校验**：`@capgo/capacitor-updater@9.x` 强制要求 `download({ url, version, checksum })` 传入 `dist.zip` 的小写 SHA-256 校验码，且启动必须调用 `notifyAppReady()`；默认国内镜像 `https://ghfast.top/` 并带多镜像自动兜底（`src/utils/otaUpdater.ts`）。
 - **GitHub Actions 环境**：Capacitor 9 要求 `node-version: '24'`，Gradle 构建使用 Java 21，且 `AndroidManifest.xml` 需保留 `android:usesCleartextTraffic="true"`。
@@ -51,7 +53,7 @@
 
 ## 6. 常用本地校验命令
 ```powershell
-npm.cmd run test      # 运行 Vitest 单元测试（当前 21/21 通过，含 110 张公式卡、防锁屏计时、热力图、笔记导出与图片瘦身测试）
+npm.cmd run test      # 运行 Vitest 单元测试（当前 22/22 通过，含 110 张公式卡、25 篇外刊与红宝书点词、防锁屏计时、图片瘦身测试）
 npm.cmd run build     # TypeScript 检查 + Vite 生产构建
 npx.cmd cap sync android
 ```

@@ -298,7 +298,65 @@ export interface BackupPayload {
     mathExamRecords?: MathExamRecord[];
     mathMethods?: MathMethodItem[];
     mechCardProgress?: MechCardProgress[];
+    englishJournalProgress?: EnglishJournalProgress[];
   };
+}
+
+export type JournalReadStatus = 'unread' | 'reading' | 'done';
+
+export interface JournalVocabItem {
+  term: string;
+  pos: string;
+  meaning: string;
+  collocation: string;
+}
+
+export interface JournalSentenceNote {
+  label: string;
+  text: string;
+}
+
+export interface JournalSentenceItem {
+  index: number;
+  sentence: string;
+  notes: JournalSentenceNote[];
+  translation: string;
+}
+
+export interface JournalTipItem {
+  label: string;
+  text: string;
+}
+
+export interface JournalPassage {
+  id: string;
+  index: number;
+  title: string;
+  topic: string;
+  wordCount: number;
+  difficulty: string;
+  style: string;
+  examType: string;
+  paragraphs: string[];
+  vocab: JournalVocabItem[];
+  derivatives: string;
+  sentences: JournalSentenceItem[];
+  tips: JournalTipItem[];
+}
+
+export interface JournalDataset {
+  passages: JournalPassage[];
+  patterns: Array<{ index: number; tag: string; template: string }>;
+  abstractNouns: Array<{ word: string; meaning: string; collocation: string }>;
+  studyPlan: Array<{ days: string; task: string }>;
+}
+
+export interface EnglishJournalProgress {
+  passageId: string;
+  status: JournalReadStatus;
+  starred: boolean;
+  note: string;
+  updatedAt: number;
 }
 
 export interface AiDraftPayload {
