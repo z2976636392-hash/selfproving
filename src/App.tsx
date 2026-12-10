@@ -166,10 +166,10 @@ export default function App() {
 
   if (initError) {
     return (
-      <div className="flex min-h-[100dvh] items-center justify-center bg-[#F5F7FA] p-6">
-        <div className="max-w-sm rounded-3xl border border-rose-200 bg-white p-6 text-center shadow-sm">
+      <div className="flex min-h-[100dvh] items-center justify-center bg-[#F6F6F3] p-6">
+        <div className="apple-card max-w-sm rounded-2xl p-6 text-center">
           <div className="text-base font-bold text-rose-700">本地存储启动异常</div>
-          <p className="mt-2 text-xs text-slate-600">{initError}</p>
+          <p className="mt-2 text-xs text-zinc-600">{initError}</p>
         </div>
       </div>
     );
@@ -177,9 +177,9 @@ export default function App() {
 
   if (!ready) {
     return (
-      <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#F5F7FA] text-[#0F4C81]">
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#F6F6F3] text-[#0F4C81]">
         <div className="h-9 w-9 animate-spin rounded-full border-3 border-[#0F4C81]/20 border-t-[#0F4C81]" />
-        <p className="mt-3 text-xs font-medium text-slate-500">正在加载 selfproving 本地数据...</p>
+        <p className="mt-3 text-xs font-medium text-zinc-500">正在加载 selfproving 本地数据...</p>
       </div>
     );
   }
@@ -201,14 +201,15 @@ export default function App() {
           }
         >
           {availableOta && (
-            <div className="mb-3 rounded-2xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs text-[#0F4C81] shadow-2xs">
+            <div className="animate-sheet-up apple-card mb-3 rounded-2xl px-3.5 py-2.5 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <div className="font-bold">
-                    发现云端新版本 v{availableOta.remoteVersion}
+                  <div className="flex items-center gap-1.5 font-bold text-zinc-900">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#0F4C81]" />
+                    <span>发现云端新版本 v{availableOta.remoteVersion}</span>
                   </div>
                   {availableOta.manifest.notes && (
-                    <div className="mt-0.5 truncate text-[11px] text-slate-600">
+                    <div className="mt-0.5 truncate text-[11px] text-zinc-500">
                       {availableOta.manifest.notes}
                     </div>
                   )}
@@ -230,7 +231,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setAvailableOta(null)}
-                    className="p-1 text-slate-400"
+                    className="p-1 text-zinc-400 hover:text-zinc-600"
                     aria-label="稍后更新"
                   >
                     <X className="h-3.5 w-3.5" />

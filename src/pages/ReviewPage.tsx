@@ -49,6 +49,13 @@ interface ReviewPageProps {
   onJumpToExplain: (draft: ExplainDraftPayload) => void;
 }
 
+const SRS_DOT_COLOR: Record<SrsRating, string> = {
+  again: 'bg-rose-500',
+  hard: 'bg-amber-400',
+  good: 'bg-[#0F4C81]',
+  easy: 'bg-emerald-500',
+};
+
 function subjectToPersona(subjectId: string): AiPersonaId {
   if (subjectId === 'math2') return 'math2';
   if (subjectId === 'english2') return 'english2';
@@ -375,7 +382,7 @@ export function ReviewPage({
           </div>
 
           {exportToast && (
-            <div className="rounded-xl bg-slate-800 px-3 py-1.5 text-center text-xs text-white">
+            <div className="rounded-xl bg-zinc-900 px-3 py-1.5 text-center text-xs text-white">
               {exportToast}
             </div>
           )}
@@ -383,14 +390,14 @@ export function ReviewPage({
           {showAddMistake && (
             <form
               onSubmit={handleAddMistake}
-              className="space-y-2.5 rounded-3xl border border-sky-200 bg-white p-4 shadow-sm"
+              className="animate-sheet-up apple-card space-y-2.5 rounded-2xl p-4"
             >
               <div className="flex items-center justify-between">
-                <span className="text-sm font-bold text-slate-800">新建错题记录</span>
+                <span className="text-sm font-bold text-zinc-900">新建错题记录</span>
                 <button
                   type="button"
                   onClick={() => setShowAddMistake(false)}
-                  className="text-slate-400"
+                  className="text-zinc-400 hover:text-zinc-600"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -399,7 +406,7 @@ export function ReviewPage({
                 <select
                   value={mSubjectId}
                   onChange={(e) => setMSubjectId(e.target.value)}
-                  className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs"
+                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-2 text-xs text-zinc-800 outline-none focus:border-[#0F4C81] focus:bg-white"
                 >
                   {enabledSubjects.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -410,7 +417,7 @@ export function ReviewPage({
                 <select
                   value={mReason}
                   onChange={(e) => setMReason(e.target.value as ErrorReason)}
-                  className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs"
+                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-2 text-xs text-zinc-800 outline-none focus:border-[#0F4C81] focus:bg-white"
                 >
                   {ERROR_REASONS.map((r) => (
                     <option key={r} value={r}>
@@ -424,21 +431,21 @@ export function ReviewPage({
                 value={mTitle}
                 onChange={(e) => setMTitle(e.target.value)}
                 placeholder="错题标题（如：2023数二二重积分交换次序 / 斜齿轮轴向力判错）"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#0F4C81]"
+                className="w-full rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 py-2 text-xs outline-none focus:border-[#0F4C81] focus:bg-white"
               />
               <textarea
                 rows={3}
                 value={mQuestion}
                 onChange={(e) => setMQuestion(e.target.value)}
                 placeholder="题干描述（可选，支持 Markdown 与 $LaTeX$ 公式）"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#0F4C81]"
+                className="w-full rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 py-2 text-xs outline-none focus:border-[#0F4C81] focus:bg-white"
               />
               <textarea
                 rows={2}
                 value={mAnswer}
                 onChange={(e) => setMAnswer(e.target.value)}
                 placeholder="正确思路与复盘心得（可选）"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#0F4C81]"
+                className="w-full rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 py-2 text-xs outline-none focus:border-[#0F4C81] focus:bg-white"
               />
 
               <input
@@ -453,7 +460,7 @@ export function ReviewPage({
                 <button
                   type="button"
                   onClick={handlePickPhoto}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-zinc-50 px-3 py-2 text-xs font-medium text-zinc-700"
                 >
                   <Camera className="h-4 w-4 text-[#0F4C81]" />
                   {mImage ? '更换题目图片' : '拍照 / 选题目图片'}
@@ -471,12 +478,12 @@ export function ReviewPage({
                   <img
                     src={mImage}
                     alt="题目预览"
-                    className="max-h-36 rounded-xl border border-slate-200 object-contain"
+                    className="max-h-36 rounded-xl border border-zinc-200 object-contain"
                   />
                   <button
                     type="button"
                     onClick={() => setMImage(undefined)}
-                    className="absolute -right-2 -top-2 rounded-full bg-slate-800 p-1 text-white"
+                    className="absolute -right-2 -top-2 rounded-full bg-zinc-900 p-1 text-white"
                   >
                     <X className="h-3 w-3" />
                   </button>
@@ -486,9 +493,9 @@ export function ReviewPage({
           )}
 
           {filteredMistakes.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-slate-200 bg-white px-6 py-10 text-center">
-              <div className="text-sm font-semibold text-slate-700">暂无符合条件的错题</div>
-              <p className="mt-1 text-xs text-slate-400">
+            <div className="apple-card rounded-2xl border-dashed px-6 py-10 text-center">
+              <div className="text-sm font-semibold text-zinc-800">暂无符合条件的错题</div>
+              <p className="mt-1 text-xs text-zinc-400">
                 做高数、机械设计基础或英语二真题遇到卡壳时，拍照或记下公式，系统会按艾宾浩斯周期提醒你复盘
               </p>
             </div>
@@ -501,7 +508,7 @@ export function ReviewPage({
                 return (
                   <article
                     key={item.id}
-                    className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-2xs"
+                    className="apple-card rounded-2xl p-4"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0 flex-1">
@@ -514,7 +521,7 @@ export function ReviewPage({
                               {subj.shortName}
                             </span>
                           )}
-                          <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+                          <span className="rounded-md bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600">
                             {item.errorReason}
                           </span>
                           <span
@@ -527,14 +534,14 @@ export function ReviewPage({
                             {formatReviewDueText(item.nextReviewAt, now)}
                           </span>
                         </div>
-                        <h3 className="mt-1.5 text-sm font-bold text-slate-800">
+                        <h3 className="mt-1.5 text-sm font-bold text-zinc-900">
                           {item.title}
                         </h3>
                       </div>
                       <button
                         type="button"
                         onClick={() => handleDeleteMistake(item.id)}
-                        className="rounded-lg p-1 text-slate-300 hover:text-rose-500"
+                        className="rounded-lg p-1 text-zinc-300 hover:text-rose-500"
                         aria-label="删除错题"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -542,7 +549,7 @@ export function ReviewPage({
                     </div>
 
                     {item.questionText && (
-                      <div className="mt-2 rounded-xl bg-slate-50 p-2.5 text-slate-700">
+                      <div className="mt-2 rounded-xl bg-zinc-50 p-2.5 text-zinc-700">
                         <MarkdownMath content={item.questionText} className="text-xs" />
                       </div>
                     )}
@@ -551,12 +558,12 @@ export function ReviewPage({
                       <button
                         type="button"
                         onClick={() => setPreviewImage(item.imageDataUrl ?? null)}
-                        className="mt-2 block overflow-hidden rounded-xl border border-slate-200"
+                        className="mt-2 block overflow-hidden rounded-xl border border-zinc-200/80"
                       >
                         <img
                           src={item.imageDataUrl}
                           alt={item.title}
-                          className="max-h-44 w-full object-contain bg-slate-50"
+                          className="max-h-44 w-full bg-zinc-50 object-contain"
                         />
                       </button>
                     )}
@@ -607,16 +614,16 @@ export function ReviewPage({
                     </div>
 
                     {expanded && (
-                      <div className="mt-3 space-y-2.5 border-t border-slate-100 pt-3">
-                        <div className="rounded-xl bg-emerald-50/60 p-2.5 text-slate-700">
-                          <div className="mb-1 text-[11px] font-bold text-emerald-800">
+                      <div className="mt-3 space-y-2.5 border-t border-zinc-100 pt-3">
+                        <div className="rounded-xl bg-zinc-50 p-2.5 text-zinc-700">
+                          <div className="mb-1 text-[11px] font-bold text-[#0F4C81]">
                             复盘解析
                           </div>
                           {item.answerNote ? (
                             <MarkdownMath content={item.answerNote} className="text-xs" />
                           ) : (
-                            <p className="text-xs text-slate-400">
-                              暂无解析笔记，可点上方「AI 解析此题」生成解析
+                            <p className="text-xs text-zinc-400">
+                              暂无解析笔记，可点上方「AI 助教」生成解析
                             </p>
                           )}
                         </div>
@@ -626,8 +633,9 @@ export function ReviewPage({
                               key={r}
                               type="button"
                               onClick={() => handleRateMistake(item, r)}
-                              className={`rounded-xl border py-1.5 text-center text-xs font-semibold ${SRS_RATING_META[r].colorClass}`}
+                              className="apple-card flex items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-semibold text-zinc-900 transition active:scale-95"
                             >
+                              <span className={`h-1.5 w-1.5 rounded-full ${SRS_DOT_COLOR[r]}`} />
                               {SRS_RATING_META[r].label}
                             </button>
                           ))}
@@ -650,10 +658,10 @@ export function ReviewPage({
               <button
                 type="button"
                 onClick={() => setCardView('study')}
-                className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
                   cardView === 'study'
                     ? 'bg-[#0F4C81] text-white'
-                    : 'bg-white text-slate-600 ring-1 ring-slate-200'
+                    : 'bg-white text-zinc-600 ring-1 ring-black/[0.06]'
                 }`}
               >
                 抽背模式 ({dueCards.length})
@@ -661,10 +669,10 @@ export function ReviewPage({
               <button
                 type="button"
                 onClick={() => setCardView('manage')}
-                className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
                   cardView === 'manage'
                     ? 'bg-[#0F4C81] text-white'
-                    : 'bg-white text-slate-600 ring-1 ring-slate-200'
+                    : 'bg-white text-zinc-600 ring-1 ring-black/[0.06]'
                 }`}
               >
                 全部卡片 ({filteredCards.length})
@@ -688,10 +696,10 @@ export function ReviewPage({
                   setCardCategoryFilter('all');
                   setIsFlipped(false);
                 }}
-                className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition ${
                   cardCategoryFilter === 'all'
                     ? 'bg-[#0F4C81] text-white'
-                    : 'bg-white text-slate-600 ring-1 ring-slate-200'
+                    : 'bg-white text-zinc-600 ring-1 ring-black/[0.06]'
                 }`}
               >
                 全部分类 ({subjectScopedCards.length})
@@ -704,10 +712,10 @@ export function ReviewPage({
                     setCardCategoryFilter(cat);
                     setIsFlipped(false);
                   }}
-                  className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                  className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition ${
                     cardCategoryFilter === cat
                       ? 'bg-[#0F4C81] text-white'
-                      : 'bg-white text-slate-600 ring-1 ring-slate-200'
+                      : 'bg-white text-zinc-600 ring-1 ring-black/[0.06]'
                   }`}
                 >
                   {cat}
@@ -719,13 +727,13 @@ export function ReviewPage({
           {showAddCard && (
             <form
               onSubmit={handleAddFlashcard}
-              className="space-y-2.5 rounded-3xl border border-sky-200 bg-white p-4 shadow-sm"
+              className="animate-sheet-up apple-card space-y-2.5 rounded-2xl p-4"
             >
               <div className="grid grid-cols-2 gap-2">
                 <select
                   value={cSubjectId}
                   onChange={(e) => setCSubjectId(e.target.value)}
-                  className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs"
+                  className="rounded-xl border border-zinc-200 bg-zinc-50 px-2.5 py-2 text-xs text-zinc-800 outline-none focus:border-[#0F4C81] focus:bg-white"
                 >
                   {enabledSubjects.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -738,7 +746,7 @@ export function ReviewPage({
                   value={cCategory}
                   onChange={(e) => setCCategory(e.target.value)}
                   placeholder="分类（如 英语二高频词 / 机械公式）"
-                  className="rounded-xl border border-slate-200 px-2.5 py-2 text-xs"
+                  className="rounded-xl border border-zinc-200 bg-zinc-50/70 px-2.5 py-2 text-xs outline-none focus:border-[#0F4C81] focus:bg-white"
                 />
               </div>
               <textarea
@@ -746,27 +754,27 @@ export function ReviewPage({
                 value={cFront}
                 onChange={(e) => setCFront(e.target.value)}
                 placeholder="正面：单词 / 提问 / 公式名称（支持 $LaTeX$）"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 py-2 text-xs outline-none focus:border-[#0F4C81] focus:bg-white"
               />
               <textarea
                 rows={3}
                 value={cBack}
                 onChange={(e) => setCBack(e.target.value)}
                 placeholder="背面：释义 / 公式推导 / 核心要点（支持 $LaTeX$）"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 py-2 text-xs outline-none focus:border-[#0F4C81] focus:bg-white"
               />
               <input
                 type="text"
                 value={cExample}
                 onChange={(e) => setCExample(e.target.value)}
                 placeholder="例句或补充提示（可选）"
-                className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                className="w-full rounded-xl border border-zinc-200 bg-zinc-50/70 px-3 py-2 text-xs outline-none focus:border-[#0F4C81] focus:bg-white"
               />
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowAddCard(false)}
-                  className="px-3 py-1.5 text-xs text-slate-500"
+                  className="px-3 py-1.5 text-xs text-zinc-500"
                 >
                   取消
                 </button>
@@ -784,8 +792,9 @@ export function ReviewPage({
             activeCard ? (
               <div className="space-y-3">
                 <div
+                  key={`${activeCard.id}-${isFlipped ? 'back' : 'front'}`}
                   onClick={() => setIsFlipped((f) => !f)}
-                  className="min-h-[260px] cursor-pointer rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm transition active:scale-[0.99]"
+                  className="animate-card-flip apple-card min-h-[260px] cursor-pointer rounded-2xl p-5 transition active:scale-[0.99]"
                 >
                   <div className="flex items-center justify-between text-xs">
                     <span
@@ -797,37 +806,37 @@ export function ReviewPage({
                     >
                       {activeCard.category}
                     </span>
-                    <span className="inline-flex items-center gap-1 text-slate-400">
+                    <span className="inline-flex items-center gap-1 text-zinc-400">
                       <RotateCw className="h-3.5 w-3.5" />
-                      点击翻面
+                      {isFlipped ? '点击收起' : '点击翻面'}
                     </span>
                   </div>
 
                   <div className="mt-5">
-                    <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                    <div className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">
                       题目 / 词条
                     </div>
-                    <div className="mt-1.5 text-base font-semibold text-slate-900">
+                    <div className="mt-1.5 text-base font-semibold text-zinc-900">
                       <MarkdownMath content={activeCard.front} className="text-base" />
                     </div>
                   </div>
 
                   {isFlipped ? (
-                    <div className="mt-5 border-t border-slate-100 pt-4">
-                      <div className="text-[11px] font-semibold uppercase tracking-wide text-emerald-600">
+                    <div className="mt-5 border-t border-zinc-100 pt-4">
+                      <div className="text-[11px] font-semibold uppercase tracking-wide text-[#0F4C81]">
                         答案与解析
                       </div>
-                      <div className="mt-1.5 text-slate-800">
+                      <div className="mt-1.5 text-zinc-800">
                         <MarkdownMath content={activeCard.back} />
                       </div>
                       {activeCard.example && (
-                        <div className="mt-3 rounded-xl bg-slate-50 p-2.5 text-xs text-slate-600">
+                        <div className="mt-3 rounded-xl bg-zinc-50 p-2.5 text-xs text-zinc-600">
                           <MarkdownMath content={activeCard.example} className="text-xs" />
                         </div>
                       )}
                     </div>
                   ) : (
-                    <div className="mt-12 text-center text-xs text-slate-400">
+                    <div className="mt-12 text-center text-xs text-zinc-400">
                       先在脑中回想答案，再点击卡片查看解析
                     </div>
                   )}
@@ -840,12 +849,13 @@ export function ReviewPage({
                         key={r}
                         type="button"
                         onClick={() => handleRateCard(activeCard, r)}
-                        className={`flex flex-col items-center rounded-2xl border py-2.5 ${SRS_RATING_META[r].colorClass}`}
+                        className="apple-card flex flex-col items-center rounded-2xl py-2.5 transition active:scale-95"
                       >
-                        <span className="text-xs font-bold">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-900">
+                          <span className={`h-1.5 w-1.5 rounded-full ${SRS_DOT_COLOR[r]}`} />
                           {SRS_RATING_META[r].label}
                         </span>
-                        <span className="mt-0.5 text-[10px] opacity-80">
+                        <span className="mt-0.5 text-[10px] text-zinc-400">
                           {SRS_RATING_META[r].hint}
                         </span>
                       </button>
@@ -854,16 +864,18 @@ export function ReviewPage({
                 )}
               </div>
             ) : (
-              <div className="rounded-3xl border border-emerald-200/80 bg-emerald-50/70 px-6 py-10 text-center">
-                <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
-                <div className="mt-2 text-sm font-bold text-emerald-900">
-                  {flashcards.length === 0
-                    ? '抽背本目前为空，零积压很清爽！'
-                    : '当前筛选范围内待抽背卡片已全部清零！'}
+              <div className="apple-card rounded-2xl px-6 py-10 text-center">
+                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[#0F4C81]/8 text-[#0F4C81]">
+                  <CheckCircle2 className="h-5 w-5" />
                 </div>
-                <p className="mt-1.5 text-xs leading-relaxed text-emerald-800/80">
+                <div className="mt-3 text-sm font-bold text-zinc-900">
                   {flashcards.length === 0
-                    ? '你在「考纲」里刷数二公式、机械记忆卡或红宝书单词时，标为「没记住 / 模糊 / 收藏」，或在 AI 讲解里点「存为卡片」，都会自动汇集到这里按遗忘曲线提醒抽背。'
+                    ? '抽背本目前为空，零积压很清爽'
+                    : '当前范围内待抽背卡片已全部清零'}
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">
+                  {flashcards.length === 0
+                    ? '在「考纲」刷数二公式、机械卡或红宝书时标为「没记住 / 模糊 / 收藏」，或在 AI 讲解点「存为卡片」，都会自动汇集到这里按遗忘曲线提醒抽背。'
                     : '可以切换其他科目，或点击右上角「+ 新卡片」继续积累自定义卡片。'}
                 </p>
               </div>
@@ -873,7 +885,7 @@ export function ReviewPage({
               {filteredCards.map((card) => (
                 <div
                   key={card.id}
-                  className="flex items-start justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5"
+                  className="apple-card flex items-start justify-between gap-3 rounded-2xl p-3.5"
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 text-[10px]">
@@ -886,21 +898,21 @@ export function ReviewPage({
                       >
                         {card.category}
                       </span>
-                      <span className="text-slate-400">
+                      <span className="text-zinc-400">
                         {formatReviewDueText(card.nextReviewAt, now)}
                       </span>
                     </div>
-                    <div className="mt-1.5 text-slate-800">
+                    <div className="mt-1.5 text-zinc-900">
                       <MarkdownMath content={card.front} className="text-xs font-semibold" />
                     </div>
-                    <div className="mt-1 text-slate-500">
+                    <div className="mt-1 text-zinc-500">
                       <MarkdownMath content={card.back} className="text-xs" />
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => db.flashcards.delete(card.id)}
-                    className="shrink-0 p-1 text-slate-300 hover:text-rose-500"
+                    className="shrink-0 p-1 text-zinc-300 hover:text-rose-500"
                     aria-label="删除卡片"
                   >
                     <Trash2 className="h-4 w-4" />

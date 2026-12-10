@@ -99,7 +99,7 @@ export function AiChatDrawer({
       aria-label="AI 话题与助手抽屉"
     >
       {/* Left Slide-out Drawer Panel */}
-      <aside className="flex h-full w-[78%] max-w-[310px] flex-col border-r border-black/[0.06] bg-white shadow-2xl">
+      <aside className="animate-drawer-left flex h-full w-[78%] max-w-[310px] flex-col border-r border-black/[0.06] bg-white shadow-2xl">
         {/* Top Search & New Chat Row */}
         <div className="flex items-center gap-2 px-3.5 pt-3 pb-2.5">
           <div className="relative min-w-0 flex-1">
@@ -355,7 +355,7 @@ export function AiChatDrawer({
 
       {/* Right Backdrop Peeking Main View */}
       <div
-        className="flex-1 bg-black/25 backdrop-blur-[1px]"
+        className="animate-fade-in flex-1 bg-black/25 backdrop-blur-[1px]"
         onClick={onClose}
       />
     </div>

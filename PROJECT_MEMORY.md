@@ -1,8 +1,8 @@
 # selfproving 项目记忆档案（新对话快速接手指南）
 
 > 本文档保存在项目根目录 `d:\1\PROJECT_MEMORY.md`，新开对话时先阅读此文件即可 100% 恢复全部背景、偏好、最新进度与已踩坑记录，不会失忆。
->每完成一次关键修改  记入到PROJECT_MEMORY.md里面
-> **最后更新**：2026-12-10 19:37
+> 每完成一次关键修改，均记入到 `PROJECT_MEMORY.md` 里面。
+> **最后更新**：2026-12-10 20:15
 
 ## 1. 用户与产品核心设定
 - **应用名称**：`selfproving`（包名 `com.xjtu.kaoyan.mech`）
@@ -23,7 +23,7 @@
 - **更新方式**：手机已安装带 `@capgo/capacitor-updater` 的底座 APK（`v1.0.8`），并已通过 `publish-ota` 推送最新考纲极简杂志风重构热更新包（`f96a42a`）。以后改动前端代码只需上传修改的 `src/`（如改了依赖需同步上传 `package.json` + `package-lock.json`）到 GitHub，手机内点击「立即热更」即可免重装 APK 升级。
 
 ## 3. 五大底部栏目与核心功能（苹果极简杂志风全局布局）
-> 2026-12-10 全局 UI 重构：采用暖石背景 `#F6F6F3` + 极细边框纯白卡片（`.apple-card`）+ 克制黑白/`#0F4C81` 单色视觉系统；底栏由 6 个精简为 **5 个主入口**（`今日 / 考纲 / AI / 复习 / 我的`，`src/components/BottomNav.tsx`），去掉冗余顶栏嵌套。2026-12-10 18:40 已进一步把**考纲页及四大子模块**（`SubjectsPage.tsx`、`Math2Studio.tsx`、`MechStudio.tsx`、`VocabTrainer.tsx`、`JournalReader.tsx` 目录页）全部移除渐变大横幅，统一为 `.apple-card` 紧凑进度头、一体化分组章节白卡、极简圆点语义评分按钮，并限定「加章节」仅在考纲章节视图显示。
+> 2026-12-10 全局 UI 重构：采用暖石背景 `#F6F6F3` + 极细边框纯白卡片（`.apple-card`）+ 克制黑白/`#0F4C81` 单色视觉系统；底栏由 6 个精简为 **5 个主入口**（`今日 / 考纲 / AI / 复习 / 我的`，`src/components/BottomNav.tsx`），去掉冗余顶栏嵌套。2026-12-10 18:40 已进一步把**考纲页及四大子模块**（`SubjectsPage.tsx`、`Math2Studio.tsx`、`MechStudio.tsx`、`VocabTrainer.tsx`、`JournalReader.tsx` 目录页）全部移除渐变大横幅，统一为 `.apple-card` 紧凑进度头、一体化分组章节白卡、极简圆点语义评分按钮，并限定「加章节」仅在考纲章节视图显示。2026-12-10 20:15 完成**全应用 UI 统一收尾与微动效升级**：将 `JournalReader.tsx` 全屏阅读器收束为暖纸 `#FAF9F5` + `zinc-*` + `#0F4C81` + `.font-editorial-serif` 衬线体与柔滑上滑查词浮卡；将 `ReviewPage.tsx` 全面迁移至 `.apple-card rounded-2xl` + 极简圆点语义评分 + 闪卡翻面过渡；将 `App.tsx` 启动页与 OTA 提示条、`index.css` 中 `.markdown-math` 表格/引用块统一为暖石与 `zinc-*` 色系，并为 `AiChatDrawer.tsx` 补充抽屉滑入与遮罩淡入动效。
 
 1. **今日**（`src/pages/DashboardPage.tsx`）：杂志风倒计时报头、极简专注条、外刊/红宝书首页直达胶囊、基于系统时间戳的防锁屏/切后台**番茄ToDo式不定时长正向计时器**（`src/utils/pomodoroStorage.ts`，支持随时暂停/继续、停止并记入记录、放弃清零与 `HH:MM:SS` 时长显示）、今日任务清单（含模板导入与跨天顺延）、12 周专注热力图与连续打卡统计。
 2. **考纲**（`src/pages/SubjectsPage.tsx`）：两行紧凑顶栏切换学科与子栏目，大幅压缩无效高度：
