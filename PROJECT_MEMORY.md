@@ -2,7 +2,7 @@
 
 > 本文档保存在项目根目录 `d:\1\PROJECT_MEMORY.md`，新开对话时先阅读此文件即可 100% 恢复全部背景、偏好、最新进度与已踩坑记录，不会失忆。
 >每完成一次关键修改  记入到PROJECT_MEMORY.md里面
-> **最后更新**：2026-12-10 19:26
+> **最后更新**：2026-12-10 19:37
 
 ## 1. 用户与产品核心设定
 - **应用名称**：`selfproving`（包名 `com.xjtu.kaoyan.mech`）
@@ -47,6 +47,7 @@
 - **安卓 WebView 防跨域**：中转站（如 `feiyuapi.top`）可能未配置 CORS；`src/utils/aiClient.ts` 在安卓原生环境自动对 `/models`、连通性测试及 `fetch` 失败时的对话走 `CapacitorHttp`，且裸域名自动补 `/v1`。
 - **热更新强校验**：`@capgo/capacitor-updater@9.x` 强制要求 `download({ url, version, checksum })` 传入 `dist.zip` 的小写 SHA-256 校验码，且启动必须调用 `notifyAppReady()`；默认国内镜像 `https://ghfast.top/` 并带多镜像自动兜底（`src/utils/otaUpdater.ts`）。
 - **GitHub Actions 环境**：Capacitor 9 要求 `node-version: '24'`，Gradle 构建使用 Java 21，且 `AndroidManifest.xml` 需保留 `android:usesCleartextTraffic="true"`。
+- **安卓系统返回键防误退**：已安装原生插件 `@capacitor/app@^9.0.2` 并封装 LIFO 拦截栈 `src/utils/backHandler.ts`（`useBackHandler`）；在 `App.tsx` 中监听 `CapacitorApp.addListener('backButton')`（带 `Capacitor.isPluginAvailable('App')` 安全守卫兼容旧底座），按「最顶层弹层/阅读器/抽屉/设置子页 → 返回今日首页 → 2 秒内双击退出」分层处理。**注**：新增 `@capacitor/app` 属原生插件，需下载安装云端 `build-apk` 编译的新 APK 后才能在安卓端生效（纯 OTA 无法向旧底座注入原生插件）。
 - **Markdown 表格内公式**：`MarkdownMath.tsx` 启用 `remark-gfm` + `remark-math` + `rehype-katex`，所有导入的 Markdown 表格里数学公式中的竖线 `|` 已统一转为 `\vert `，防止 GFM 误拆单元格。
 
 ## 5. 产品宣传视频成品（已完成）

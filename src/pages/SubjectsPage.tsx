@@ -28,6 +28,7 @@ import {
   type VocabProgress,
 } from '../types/models';
 import { computeSubjectMasteryPercent, createId } from '../utils/stats';
+import { useBackHandler } from '../utils/backHandler';
 
 interface SubjectsPageProps {
   subjects: Subject[];
@@ -95,6 +96,13 @@ export function SubjectsPage({
   const [newGroup, setNewGroup] = useState('');
   const [newTitle, setNewTitle] = useState('');
   const [newKeyPoint, setNewKeyPoint] = useState('');
+
+  useBackHandler(expandedChapterId !== null, () => {
+    setExpandedChapterId(null);
+  });
+  useBackHandler(showAddChapter, () => {
+    setShowAddChapter(false);
+  });
 
   useEffect(() => {
     if (!pendingRoute) return;

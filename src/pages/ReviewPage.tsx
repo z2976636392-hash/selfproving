@@ -38,6 +38,7 @@ import {
   SRS_RATING_META,
   type SrsRating,
 } from '../utils/srs';
+import { useBackHandler } from '../utils/backHandler';
 import { createId } from '../utils/stats';
 
 interface ReviewPageProps {
@@ -85,6 +86,14 @@ export function ReviewPage({
   const [cardCategoryFilter, setCardCategoryFilter] = useState<string>('all');
   const [isFlipped, setIsFlipped] = useState(false);
   const [showAddCard, setShowAddCard] = useState(false);
+
+  useBackHandler(showAddMistake || showAddCard, () => {
+    setShowAddMistake(false);
+    setShowAddCard(false);
+  });
+  useBackHandler(Boolean(previewImage), () => {
+    setPreviewImage(null);
+  });
   const [cSubjectId, setCSubjectId] = useState<string>('english2');
   const [cCategory, setCCategory] = useState('英语二高频词');
   const [cFront, setCFront] = useState('');

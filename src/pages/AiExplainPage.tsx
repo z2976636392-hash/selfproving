@@ -57,6 +57,7 @@ import {
   formatConversationAsMarkdown,
   formatSingleNoteAsMarkdown,
 } from '../utils/noteExport';
+import { useBackHandler } from '../utils/backHandler';
 import { createId } from '../utils/stats';
 
 interface AiExplainPageProps {
@@ -110,6 +111,11 @@ export function AiExplainPage({
   const [showModeMenu, setShowModeMenu] = useState(false);
   const [showAttachMenu, setShowAttachMenu] = useState(false);
 
+  useBackHandler(showModeMenu || showAttachMenu, () => {
+    setShowModeMenu(false);
+    setShowAttachMenu(false);
+  });
+
   const [inputText, setInputText] = useState('');
   const [pendingAttachments, setPendingAttachments] = useState<FileAttachment[]>([]);
   const [isParsingFile, setIsParsingFile] = useState(false);
@@ -121,6 +127,10 @@ export function AiExplainPage({
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [lastSavedMistakeId, setLastSavedMistakeId] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
+
+  useBackHandler(Boolean(previewImage), () => {
+    setPreviewImage(null);
+  });
 
   const abortRef = useRef<AbortController | null>(null);
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);

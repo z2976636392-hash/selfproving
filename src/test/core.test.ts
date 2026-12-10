@@ -45,6 +45,11 @@ import { applyMirrorUrl, compareVersions } from '../utils/otaUpdater';
 import { loadEnglishJournals, lookupJournalWord } from '../utils/journalLoader';
 import { formatConversationAsMarkdown, formatMistakesAsMarkdown } from '../utils/noteExport';
 import {
+  clearBackHandlersForTest,
+  dispatchBackAction,
+  registerBackHandler,
+} from '../utils/backHandler';
+import {
   computeElapsedSeconds,
   computeRemainingSeconds,
   formatStopwatchClock,
@@ -990,5 +995,39 @@ describe('专注热力图、防锁屏计时、笔记导出、流式增强与图�
     expect(restored?.starred).toBe(true);
     await dbA.delete();
     await dbB.delete();
+  });
+});
+
+describe('安卓系统返回键 LIFO 拦截栈', () => {
+  it('按后进先出顺序消费返回事件，支持透传与注销清理', () => {
+    clearBackHandlersForTest();
+    const trace: string[] = [];
+
+    const offPage = registerBackHandler(() => {
+      trace.push('page');
+    });
+    const offModal = registerBackHandler(() => {
+      trace.push('modal');
+    });
+
+    expect(dispatchBackAction()).toBe(true);
+    expect(trace).toEqual(['modal']);
+
+    offModal();
+    expect(dispatchBackAction()).toBe(true);
+    expect(trace).toEqual(['modal', 'page']);
+
+    offPage();
+    expect(dispatchBackAction()).toBe(false);
+
+    const offParent = registerBackHandler(() => {
+      trace.push('parent');
+    });
+    const offPass = registerBackHandler(() => false);
+    expect(dispatchBackAction()).toBe(true);
+    expect(trace).toEqual(['modal', 'page', 'parent']);
+    offPass();
+    offParent();
+    clearBackHandlersForTest();
   });
 });

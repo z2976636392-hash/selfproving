@@ -45,6 +45,7 @@ import {
   formatConversationAsMarkdown,
   formatSingleNoteAsMarkdown,
 } from '../utils/noteExport';
+import { useBackHandler } from '../utils/backHandler';
 import { createId } from '../utils/stats';
 
 interface AiTutorPageProps {
@@ -94,6 +95,10 @@ export function AiTutorPage({
   onOpenAiSettings,
 }: AiTutorPageProps) {
   const [showPersonaMenu, setShowPersonaMenu] = useState(false);
+
+  useBackHandler(showPersonaMenu, () => {
+    setShowPersonaMenu(false);
+  });
   const [inputText, setInputText] = useState('');
   const [attachedImage, setAttachedImage] = useState<string | undefined>(undefined);
   const [isStreaming, setIsStreaming] = useState(false);

@@ -35,6 +35,7 @@ import {
   type WordLookupResult,
 } from '../utils/journalLoader';
 import { enqueueFlashcardForReview } from '../utils/reviewQueue';
+import { useBackHandler } from '../utils/backHandler';
 import { loadHongbaoshuVocab, speakEnglishWord } from '../utils/vocabLoader';
 
 interface JournalReaderProps {
@@ -147,6 +148,17 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
     setWordLookup(null);
     setReaderTab('article');
   }, [activePassage?.id]);
+
+  useBackHandler(subTab === 'toolbox' && !activePassage, () => {
+    setSubTab('list');
+  });
+  useBackHandler(Boolean(activePassage), () => {
+    setWordLookup(null);
+    setActivePassageId(null);
+  });
+  useBackHandler(Boolean(wordLookup), () => {
+    setWordLookup(null);
+  });
 
   const highlightedTerms = useMemo(() => {
     if (!activePassage) return new Set<string>();

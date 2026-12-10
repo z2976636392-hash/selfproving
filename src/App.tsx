@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { App as CapacitorApp } from '@capacitor/app';
+import { Capacitor } from '@capacitor/core';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowDownToLine, Loader2, X } from 'lucide-react';
 import { db, ensureDatabaseReady } from './db/database';
@@ -10,6 +12,7 @@ import { ReviewPage } from './pages/ReviewPage';
 import { AiWorkspacePage, type AiWorkspaceMode } from './pages/AiWorkspacePage';
 import { SettingsPage } from './pages/SettingsPage';
 import type { AiDraftPayload, ExplainDraftPayload } from './types/models';
+import { dispatchBackAction } from './utils/backHandler';
 import { initNativeStatusBar, isNativePlatform } from './utils/nativeBridge';
 import {
   checkOtaUpdate,
@@ -34,7 +37,12 @@ export default function App() {
   const [availableOta, setAvailableOta] = useState<OtaCheckResult | null>(null);
   const [applyingOta, setApplyingOta] = useState(false);
   const [otaBannerErr, setOtaBannerErr] = useState<string | null>(null);
+  const [exitToastVisible, setExitToastVisible] = useState(false);
   const autoCheckedOtaRef = useRef(false);
+  const activeTabRef = useRef<TabKey>(activeTab);
+  const lastBackPressRef = useRef(0);
+  const exitToastTimerRef = useRef<number | null>(null);
+  activeTabRef.current = activeTab;
 
   useEffect(() => {
     void notifyOtaAppReady();
@@ -44,6 +52,47 @@ export default function App() {
       .catch((err) => {
         setInitError((err as Error)?.message || '本地数据库初始化失败');
       });
+  }, []);
+
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform() || !Capacitor.isPluginAvailable('App')) {
+      return;
+    }
+    let cancelled = false;
+    let listenerHandle: { remove: () => Promise<void> } | null = null;
+    void CapacitorApp.addListener('backButton', () => {
+      if (dispatchBackAction()) return;
+      if (activeTabRef.current !== 'dashboard') {
+        setActiveTab('dashboard');
+        return;
+      }
+      const now = Date.now();
+      if (now - lastBackPressRef.current < 2000) {
+        void CapacitorApp.exitApp();
+      } else {
+        lastBackPressRef.current = now;
+        setExitToastVisible(true);
+        if (exitToastTimerRef.current) {
+          window.clearTimeout(exitToastTimerRef.current);
+        }
+        exitToastTimerRef.current = window.setTimeout(() => {
+          setExitToastVisible(false);
+        }, 2000);
+      }
+    }).then((handle) => {
+      if (cancelled) {
+        void handle.remove();
+      } else {
+        listenerHandle = handle;
+      }
+    });
+    return () => {
+      cancelled = true;
+      if (listenerHandle) void listenerHandle.remove();
+      if (exitToastTimerRef.current) {
+        window.clearTimeout(exitToastTimerRef.current);
+      }
+    };
   }, []);
 
   const settings = useLiveQuery(() => db.settings.get('main'), []) ?? createDefaultSettings();
@@ -282,6 +331,12 @@ export default function App() {
             />
           )}
         </main>
+
+        {exitToastVisible && (
+          <div className="pointer-events-none fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full bg-zinc-900/90 px-4 py-1.5 text-xs font-medium text-white shadow-lg">
+            再按一次退出应用
+          </div>
+        )}
 
         <BottomNav
           activeTab={activeTab}

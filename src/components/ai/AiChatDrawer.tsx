@@ -18,6 +18,7 @@ import type {
 } from '../../types/models';
 import { AI_PERSONAS } from '../../utils/aiClient';
 import { getAiEndpointState } from '../../utils/aiEndpoints';
+import { useBackHandler } from '../../utils/backHandler';
 import type { AiWorkspaceMode } from '../../pages/AiWorkspacePage';
 
 interface AiChatDrawerProps {
@@ -59,6 +60,8 @@ export function AiChatDrawer({
     () => getAiEndpointState(aiConfig),
     [aiConfig],
   );
+
+  useBackHandler(open, onClose);
 
   const messageSearchIndex = useMemo(() => {
     const map = new Map<string, string>();

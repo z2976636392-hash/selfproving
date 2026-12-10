@@ -23,6 +23,7 @@ import type {
   Subject,
 } from '../types/models';
 import { getAiEndpointState } from '../utils/aiEndpoints';
+import { useBackHandler } from '../utils/backHandler';
 import { getRunningVersion } from '../utils/otaUpdater';
 import {
   computeDailyStudySeries,
@@ -94,6 +95,10 @@ export function SettingsPage({
       onClearFocusAiSection?.();
     }
   }, [focusAiSection, onClearFocusAiSection]);
+
+  useBackHandler(activeSection !== null, () => {
+    setActiveSection(null);
+  });
 
   const notify = (msg: string) => {
     setFeedback(msg);
