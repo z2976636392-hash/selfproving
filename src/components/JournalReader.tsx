@@ -313,8 +313,8 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
 
   if (!dataset) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-3xl border border-slate-200 bg-white py-12 text-slate-500">
-        <Loader2 className="h-6 w-6 animate-spin text-teal-600" />
+      <div className="apple-card flex flex-col items-center justify-center rounded-2xl py-12 text-zinc-500">
+        <Loader2 className="h-6 w-6 animate-spin text-[#0F4C81]" />
         <p className="mt-2 text-xs">正在加载 25 篇外刊精读离线库...</p>
       </div>
     );
@@ -828,7 +828,7 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
       </div>
 
       {toastMsg && (
-        <div className="rounded-xl bg-slate-800 px-3 py-1.5 text-center text-xs text-white">
+        <div className="rounded-xl bg-zinc-900 px-3 py-1.5 text-center text-xs text-white">
           {toastMsg}
         </div>
       )}
@@ -837,13 +837,13 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
         <div className="space-y-2.5">
           {/* Search Bar */}
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-zinc-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="搜索标题、话题、词汇或文中关键词..."
-              className="w-full rounded-2xl border border-slate-200 bg-white py-2 pl-8 pr-3 text-xs outline-none focus:border-teal-600"
+              className="w-full rounded-2xl border border-black/[0.07] bg-white py-2 pl-8 pr-3 text-xs text-zinc-800 outline-none focus:border-[#0F4C81]"
             />
           </div>
 
@@ -862,10 +862,10 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
                 key={f.id}
                 type="button"
                 onClick={() => setStatusFilter(f.id)}
-                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
                   statusFilter === f.id
-                    ? 'bg-teal-700 text-white'
-                    : 'bg-white text-slate-600 ring-1 ring-slate-200'
+                    ? 'bg-zinc-900 text-white'
+                    : 'bg-white text-zinc-600 ring-1 ring-black/[0.06]'
                 }`}
               >
                 {f.label}
@@ -876,10 +876,10 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
                 key={et}
                 type="button"
                 onClick={() => setExamTypeFilter(et)}
-                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium ${
+                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
                   examTypeFilter === et && et !== 'all'
                     ? 'bg-[#0F4C81] text-white'
-                    : 'bg-slate-100 text-slate-600'
+                    : 'bg-zinc-100 text-zinc-600'
                 }`}
               >
                 {et === 'all' ? '不限题型' : et}
@@ -890,7 +890,7 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
           {/* Passage Cards */}
           <div className="space-y-2">
             {filteredPassages.length === 0 ? (
-              <div className="rounded-3xl border border-dashed border-slate-200 bg-white py-10 text-center text-xs text-slate-400">
+              <div className="apple-card rounded-2xl border-dashed py-10 text-center text-xs text-zinc-400">
                 没有匹配的外刊篇目
               </div>
             ) : (
@@ -903,27 +903,27 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
                     key={p.id}
                     type="button"
                     onClick={() => setActivePassageId(p.id)}
-                    className="flex w-full items-start justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white p-3.5 text-left shadow-2xs transition active:scale-[0.99]"
+                    className="apple-card flex w-full items-start justify-between gap-3 rounded-2xl p-3.5 text-left transition active:scale-[0.99]"
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                        <span className="rounded bg-teal-600 px-1.5 py-0.5 font-bold text-white">
+                        <span className="rounded bg-zinc-900 px-1.5 py-0.5 font-bold text-white tabular-nums">
                           {String(p.index).padStart(2, '0')}
                         </span>
-                        <span className="rounded bg-teal-50 px-1.5 py-0.5 font-semibold text-teal-700">
+                        <span className="rounded bg-[#0F4C81]/8 px-1.5 py-0.5 font-semibold text-[#0F4C81]">
                           {p.topic}
                         </span>
-                        <span className="rounded bg-slate-100 px-1.5 py-0.5 text-slate-600">
+                        <span className="rounded bg-zinc-100 px-1.5 py-0.5 text-zinc-600">
                           {p.examType}
                         </span>
-                        <span className="text-slate-400">
+                        <span className="text-zinc-400">
                           {p.wordCount}词 · {p.difficulty}
                         </span>
                       </div>
-                      <div className="mt-1.5 truncate font-serif text-sm font-bold text-slate-900">
+                      <div className="mt-1.5 truncate font-serif text-sm font-bold text-zinc-900">
                         {p.title}
                       </div>
-                      <div className="mt-0.5 text-[11px] text-slate-500">
+                      <div className="mt-0.5 text-[11px] text-zinc-500">
                         {p.vocab.length} 词汇搭配 · {p.sentences.length} 长难句解析
                       </div>
                     </div>
@@ -947,19 +947,19 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
       ) : (
         <div className="space-y-3">
           {/* 12 High-score Writing Sentence Patterns */}
-          <section className="space-y-2 rounded-3xl border border-slate-200/80 bg-white p-4 shadow-2xs">
-            <div className="flex items-center gap-1.5 text-sm font-bold text-slate-800">
-              <Sparkles className="h-4 w-4 text-teal-600" />
+          <section className="apple-card space-y-2 rounded-2xl p-4">
+            <div className="flex items-center gap-1.5 text-sm font-bold text-zinc-900">
+              <Sparkles className="h-4 w-4 text-[#0F4C81]" />
               可直接复用的 12 组作文/翻译高分句型
             </div>
             <div className="space-y-2">
               {dataset.patterns.map((pat) => (
                 <div
                   key={pat.index}
-                  className="rounded-2xl border border-slate-100 bg-slate-50/70 p-2.5"
+                  className="rounded-xl border border-black/[0.05] bg-[#F9F9F7] p-2.5"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold text-teal-700">
+                    <span className="text-[11px] font-bold text-[#0F4C81]">
                       {pat.index}. {pat.tag}
                     </span>
                     <div className="flex items-center gap-1">
@@ -969,7 +969,7 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
                           void navigator.clipboard?.writeText(pat.template);
                           showToast('已复制句型模板');
                         }}
-                        className="rounded-full bg-white p-1 text-slate-400 hover:text-teal-700"
+                        className="rounded-full bg-white p-1 text-zinc-400 hover:text-[#0F4C81]"
                         aria-label="复制句型"
                       >
                         <Copy className="h-3 w-3" />
@@ -985,13 +985,13 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
                             back: pat.template,
                           }).then(() => showToast('已加入抽背卡片库'))
                         }
-                        className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-700"
+                        className="rounded-full bg-[#0F4C81]/8 px-2 py-0.5 text-[10px] font-semibold text-[#0F4C81]"
                       >
                         + 抽背
                       </button>
                     </div>
                   </div>
-                  <div className="mt-1 font-serif text-xs text-slate-800">
+                  <div className="mt-1 font-serif text-xs text-zinc-800">
                     {pat.template}
                   </div>
                 </div>
@@ -1000,8 +1000,8 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
           </section>
 
           {/* 12 Abstract Nouns */}
-          <section className="space-y-2 rounded-3xl border border-slate-200/80 bg-white p-4 shadow-2xs">
-            <div className="flex items-center gap-1.5 text-sm font-bold text-slate-800">
+          <section className="apple-card space-y-2 rounded-2xl p-4">
+            <div className="flex items-center gap-1.5 text-sm font-bold text-zinc-900">
               <BookOpen className="h-4 w-4 text-[#0F4C81]" />
               英二阅读高频抽象名词速记（12 词）
             </div>
@@ -1009,13 +1009,13 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
               {dataset.abstractNouns.map((n, idx) => (
                 <div
                   key={idx}
-                  className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-xs"
+                  className="flex items-center justify-between gap-2 rounded-xl bg-[#F6F6F3] px-3 py-2 text-xs"
                 >
                   <div>
-                    <span className="font-bold text-slate-900">{n.word}</span>
-                    <span className="mx-1.5 text-slate-500">· {n.meaning}</span>
+                    <span className="font-bold text-zinc-900">{n.word}</span>
+                    <span className="mx-1.5 text-zinc-500">· {n.meaning}</span>
                   </div>
-                  <span className="truncate text-[11px] italic text-teal-700">
+                  <span className="truncate text-[11px] italic text-[#0F4C81]">
                     {n.collocation}
                   </span>
                 </div>
@@ -1025,18 +1025,18 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
 
           {/* 20-Day Study Plan */}
           {dataset.studyPlan.length > 0 && (
-            <section className="space-y-2 rounded-3xl border border-slate-200/80 bg-white p-4 shadow-2xs">
-              <div className="text-sm font-bold text-slate-800">
+            <section className="apple-card space-y-2 rounded-2xl p-4">
+              <div className="text-sm font-bold text-zinc-900">
                 20 天精读推进方案
               </div>
               <div className="space-y-1.5">
                 {dataset.studyPlan.map((step, idx) => (
                   <div
                     key={idx}
-                    className="rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs"
+                    className="rounded-xl border border-black/[0.05] bg-[#F9F9F7] px-3 py-2 text-xs"
                   >
                     <span className="font-bold text-[#0F4C81]">{step.days}：</span>
-                    <span className="text-slate-700">{step.task}</span>
+                    <span className="text-zinc-700">{step.task}</span>
                   </div>
                 ))}
               </div>
