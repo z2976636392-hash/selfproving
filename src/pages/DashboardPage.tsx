@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  CalendarPlus,
   CheckCircle2,
   Circle,
   Clock,
   Flame,
+  LayoutTemplate,
   Pause,
   Play,
   Plus,
@@ -20,7 +22,20 @@ import type {
   StudyTask,
   Subject,
 } from '../types/models';
-import { createId, formatMinutes, getDaysUntilExam } from '../utils/stats';
+import {
+  computeRemainingSeconds,
+  loadPomodoroState,
+  savePomodoroState,
+  triggerPomodoroCompleteAlert,
+} from '../utils/pomodoroStorage';
+import {
+  computeStudyHeatmap,
+  computeStudyStreak,
+  createId,
+  formatMinutes,
+  getDaysUntilExam,
+  getShiftedDateKey,
+} from '../utils/stats';
 
 interface DashboardPageProps {
   settings: AppSettings;
@@ -34,6 +49,39 @@ interface DashboardPageProps {
 
 const TIMER_PRESETS = [25, 45, 60];
 
+const HEATMAP_COLORS: Record<0 | 1 | 2 | 3 | 4, string> = {
+  0: 'bg-slate-100',
+  1: 'bg-sky-200',
+  2: 'bg-sky-400',
+  3: 'bg-[#1D74A8]',
+  4: 'bg-[#0F4C81]',
+};
+
+const TASK_TEMPLATES: Array<{
+  id: string;
+  label: string;
+  items: Array<{ subjectId: string; title: string; minutes: number }>;
+}> = [
+  {
+    id: 'weekday',
+    label: '工作日三科均衡',
+    items: [
+      { subjectId: 'math2', title: '数学二：高数/线代核心例题与刷题', minutes: 120 },
+      { subjectId: 'english2', title: '英语二：红宝书刷词 60 词 + 精读 1 篇', minutes: 60 },
+      { subjectId: 'mech-design', title: '机械设计基础：知识点巩固与计算练习', minutes: 90 },
+    ],
+  },
+  {
+    id: 'mock',
+    label: '周末模考复盘',
+    items: [
+      { subjectId: 'math2', title: '数学二：3 小时全真模考计时 & 改错', minutes: 180 },
+      { subjectId: 'mech-design', title: '机械原理+设计：专题记忆卡与大题归纳', minutes: 90 },
+      { subjectId: 'english2', title: '英语二：长难句拆解 / 作文框架练笔', minutes: 60 },
+    ],
+  },
+];
+
 export function DashboardPage({
   settings,
   subjects,
@@ -44,6 +92,9 @@ export function DashboardPage({
   onJumpToAiPlanner,
 }: DashboardPageProps) {
   const todayKey = getTodayDateKey();
+  const yesterdayKey = getShiftedDateKey(-1);
+  const tomorrowKey = getShiftedDateKey(1);
+
   const enabledSubjects = useMemo(
     () => subjects.filter((s) => s.enabled).sort((a, b) => a.order - b.order),
     [subjects],
@@ -53,27 +104,45 @@ export function DashboardPage({
     [subjects],
   );
 
-  // Pomodoro state
+  // Timestamp-based lock-screen-proof Pomodoro state
+  const initialPomodoro = useMemo(
+    () =>
+      loadPomodoroState(
+        settings.pomodoroMinutes || 45,
+        enabledSubjects[0]?.id ?? 'math2',
+      ),
+    [],
+  );
   const [focusSubjectId, setFocusSubjectId] = useState<string>(
-    enabledSubjects[0]?.id ?? 'math2',
+    initialPomodoro.focusSubjectId,
   );
   const [presetMinutes, setPresetMinutes] = useState<number>(
-    settings.pomodoroMinutes || 45,
+    initialPomodoro.presetMinutes,
   );
-  const [secondsLeft, setSecondsLeft] = useState<number>(
-    (settings.pomodoroMinutes || 45) * 60,
+  const [isRunning, setIsRunning] = useState<boolean>(initialPomodoro.isRunning);
+  const [endAt, setEndAt] = useState<number | null>(initialPomodoro.endAt);
+  const [pausedRemainingSeconds, setPausedRemainingSeconds] = useState<number>(
+    initialPomodoro.pausedRemainingSeconds,
   );
-  const [isRunning, setIsRunning] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState<number>(() =>
+    computeRemainingSeconds(initialPomodoro),
+  );
   const [timerFeedback, setTimerFeedback] = useState<string | null>(null);
+  const completingRef = useRef(false);
 
-  // Task creation & filtering state
+  // Task creation, carryover, templates & filtering state
   const [taskFilter, setTaskFilter] = useState<string>('all');
   const [showAddTask, setShowAddTask] = useState(false);
+  const [showTemplates, setShowTemplates] = useState(false);
   const [newTaskTitle, setNewTaskTitle] = useState('');
   const [newTaskSubjectId, setNewTaskSubjectId] = useState<string>(
     enabledSubjects[0]?.id ?? 'math2',
   );
   const [newTaskMinutes, setNewTaskMinutes] = useState<number>(60);
+  const [selectedHeatmapCell, setSelectedHeatmapCell] = useState<{
+    dateKey: string;
+    minutes: number;
+  } | null>(null);
 
   useEffect(() => {
     if (
@@ -90,43 +159,91 @@ export function DashboardPage({
     }
   }, [enabledSubjects, focusSubjectId, newTaskSubjectId]);
 
-  const recordFocusMinutes = async (minutes: number, notePrefix: string) => {
-    const safeMinutes = Math.max(1, Math.round(minutes));
-    await db.focusSessions.add({
-      id: createId('focus'),
-      subjectId: focusSubjectId,
-      durationMinutes: safeMinutes,
-      dateKey: getTodayDateKey(),
-      completedAt: Date.now(),
+  useEffect(() => {
+    savePomodoroState({
+      isRunning,
+      presetMinutes,
+      focusSubjectId,
+      endAt,
+      pausedRemainingSeconds,
     });
-    const subjectName = subjectMap.get(focusSubjectId)?.shortName ?? '学习';
-    setTimerFeedback(`${notePrefix}已记录 ${subjectName} 专注 ${safeMinutes} 分钟`);
-    setTimeout(() => setTimerFeedback(null), 3500);
-  };
+  }, [isRunning, presetMinutes, focusSubjectId, endAt, pausedRemainingSeconds]);
+
+  const recordFocusMinutes = useCallback(
+    async (minutes: number, notePrefix: string) => {
+      const safeMinutes = Math.max(1, Math.round(minutes));
+      await db.focusSessions.add({
+        id: createId('focus'),
+        subjectId: focusSubjectId,
+        durationMinutes: safeMinutes,
+        dateKey: getTodayDateKey(),
+        completedAt: Date.now(),
+      });
+      const subjectName = subjectMap.get(focusSubjectId)?.shortName ?? '学习';
+      setTimerFeedback(`${notePrefix}已记录 ${subjectName} 专注 ${safeMinutes} 分钟`);
+      setTimeout(() => setTimerFeedback(null), 3500);
+    },
+    [focusSubjectId, subjectMap],
+  );
+
+  const syncRunningTimer = useCallback(() => {
+    if (!isRunning || !endAt) return;
+    const rem = Math.max(0, Math.ceil((endAt - Date.now()) / 1000));
+    if (rem <= 0) {
+      if (completingRef.current) return;
+      completingRef.current = true;
+      const resetSecs = presetMinutes * 60;
+      setIsRunning(false);
+      setEndAt(null);
+      setPausedRemainingSeconds(resetSecs);
+      setSecondsLeft(resetSecs);
+      triggerPomodoroCompleteAlert();
+      void recordFocusMinutes(presetMinutes, '专注完成！').finally(() => {
+        completingRef.current = false;
+      });
+      return;
+    }
+    setSecondsLeft(rem);
+  }, [isRunning, endAt, presetMinutes, recordFocusMinutes]);
 
   useEffect(() => {
-    if (!isRunning) return;
-    const interval = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(interval);
-          setIsRunning(false);
-          void recordFocusMinutes(presetMinutes, '专注完成！');
-          return presetMinutes * 60;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(interval);
-  }, [isRunning, presetMinutes, focusSubjectId]);
+    if (!isRunning || !endAt) return;
+    syncRunningTimer();
+    const interval = window.setInterval(syncRunningTimer, 1000);
+    const onWake = () => {
+      if (document.visibilityState !== 'hidden') {
+        syncRunningTimer();
+      }
+    };
+    document.addEventListener('visibilitychange', onWake);
+    window.addEventListener('focus', onWake);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onWake);
+      window.removeEventListener('focus', onWake);
+    };
+  }, [isRunning, endAt, syncRunningTimer]);
 
   const daysLeft = getDaysUntilExam(settings.examDate);
+  const streakStats = useMemo(
+    () => computeStudyStreak(focusSessions),
+    [focusSessions],
+  );
+  const heatmapCols = useMemo(
+    () => computeStudyHeatmap(focusSessions, 12),
+    [focusSessions],
+  );
+
   const todayTasks = useMemo(
     () =>
       tasks
         .filter((t) => t.dateKey === todayKey)
         .sort((a, b) => Number(a.completed) - Number(b.completed) || a.createdAt - b.createdAt),
     [tasks, todayKey],
+  );
+  const yesterdayCarryoverTasks = useMemo(
+    () => tasks.filter((t) => t.dateKey === yesterdayKey && !t.completed),
+    [tasks, yesterdayKey],
   );
   const filteredTasks = useMemo(
     () =>
@@ -150,26 +267,93 @@ export function DashboardPage({
     Math.round((todayFocusMinutes / Math.max(1, settings.dailyGoalMinutes)) * 100),
   );
 
-  const elapsedSeconds = presetMinutes * 60 - secondsLeft;
+  const elapsedSeconds = Math.max(0, presetMinutes * 60 - secondsLeft);
   const displayMinutes = String(Math.floor(secondsLeft / 60)).padStart(2, '0');
   const displaySeconds = String(secondsLeft % 60).padStart(2, '0');
 
+  const handleToggleTimer = () => {
+    if (isRunning) {
+      const rem = computeRemainingSeconds({
+        isRunning: true,
+        endAt,
+        pausedRemainingSeconds,
+      });
+      setIsRunning(false);
+      setEndAt(null);
+      setPausedRemainingSeconds(rem);
+      setSecondsLeft(rem);
+    } else {
+      const baseSeconds = secondsLeft > 0 ? secondsLeft : presetMinutes * 60;
+      const targetEndAt = Date.now() + baseSeconds * 1000;
+      setEndAt(targetEndAt);
+      setPausedRemainingSeconds(baseSeconds);
+      setSecondsLeft(baseSeconds);
+      setIsRunning(true);
+    }
+  };
+
   const handleSelectPreset = (minutes: number) => {
+    const secs = minutes * 60;
     setIsRunning(false);
+    setEndAt(null);
     setPresetMinutes(minutes);
-    setSecondsLeft(minutes * 60);
+    setPausedRemainingSeconds(secs);
+    setSecondsLeft(secs);
   };
 
   const handleResetTimer = () => {
+    const secs = presetMinutes * 60;
     setIsRunning(false);
-    setSecondsLeft(presetMinutes * 60);
+    setEndAt(null);
+    setPausedRemainingSeconds(secs);
+    setSecondsLeft(secs);
   };
 
   const handleSavePartialFocus = async () => {
     const mins = Math.max(1, Math.round(elapsedSeconds / 60));
+    const secs = presetMinutes * 60;
     setIsRunning(false);
-    setSecondsLeft(presetMinutes * 60);
+    setEndAt(null);
+    setPausedRemainingSeconds(secs);
+    setSecondsLeft(secs);
     await recordFocusMinutes(mins, '已手动结算：');
+  };
+
+  const handleCarryoverFromYesterday = async () => {
+    if (yesterdayCarryoverTasks.length === 0) return;
+    await Promise.all(
+      yesterdayCarryoverTasks.map((t) => db.tasks.update(t.id, { dateKey: todayKey })),
+    );
+  };
+
+  const handlePostponeToTomorrow = async (taskId: string) => {
+    await db.tasks.update(taskId, { dateKey: tomorrowKey });
+  };
+
+  const handleApplyTemplate = async (templateId: string) => {
+    const tpl = TASK_TEMPLATES.find((t) => t.id === templateId);
+    if (!tpl) return;
+    const now = Date.now();
+    const existingTitles = new Set(todayTasks.map((t) => t.title));
+    const toCreate = tpl.items.filter(
+      (item) =>
+        !existingTitles.has(item.title) &&
+        enabledSubjects.some((s) => s.id === item.subjectId),
+    );
+    if (toCreate.length > 0) {
+      await db.tasks.bulkAdd(
+        toCreate.map((item, idx) => ({
+          id: createId('task'),
+          subjectId: item.subjectId,
+          title: item.title,
+          dateKey: todayKey,
+          estimatedMinutes: item.minutes,
+          completed: false,
+          createdAt: now + idx,
+        })),
+      );
+    }
+    setShowTemplates(false);
   };
 
   const handleAddTask = async (e: React.FormEvent) => {
@@ -329,12 +513,13 @@ export function DashboardPage({
             </div>
             <div className="mt-0.5 text-[11px] text-slate-500">
               当前科目：{subjectMap.get(focusSubjectId)?.name ?? '未选择'}
+              {isRunning ? ' · 锁屏/切页后台不丢时' : ''}
             </div>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setIsRunning((r) => !r)}
+              onClick={handleToggleTimer}
               className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#0F4C81] text-white shadow-md shadow-[#0F4C81]/25 active:scale-95"
               aria-label={isRunning ? '暂停专注' : '开始专注'}
             >
@@ -369,19 +554,140 @@ export function DashboardPage({
         )}
       </section>
 
+      {/* 12-Week Study Streak & Consistency Heatmap */}
+      <section className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-2xs">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Flame className="h-4 w-4 text-amber-500" />
+            <h2 className="text-sm font-bold text-slate-800">连续坚持与专注热力图</h2>
+          </div>
+          <span className="text-[11px] font-semibold text-[#0F4C81]">
+            近 12 周
+          </span>
+        </div>
+
+        <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
+          <div className="rounded-2xl bg-amber-50/80 px-2 py-2">
+            <div className="text-base font-extrabold text-amber-700 tabular-nums">
+              {streakStats.currentStreak} 天
+            </div>
+            <div className="text-[10px] text-amber-700/80">当前连续打卡</div>
+          </div>
+          <div className="rounded-2xl bg-sky-50/80 px-2 py-2">
+            <div className="text-base font-extrabold text-[#0F4C81] tabular-nums">
+              {streakStats.longestStreak} 天
+            </div>
+            <div className="text-[10px] text-slate-500">最长连续记录</div>
+          </div>
+          <div className="rounded-2xl bg-emerald-50/80 px-2 py-2">
+            <div className="text-base font-extrabold text-emerald-700 tabular-nums">
+              {formatMinutes(streakStats.totalMinutes)}
+            </div>
+            <div className="text-[10px] text-slate-500">
+              累计（{streakStats.activeDays} 天）
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-3 overflow-x-auto pb-0.5">
+          <div className="grid grid-cols-12 gap-1.5">
+            {heatmapCols.map((col, wIdx) => (
+              <div key={wIdx} className="grid grid-rows-7 gap-1.5">
+                {col.map((cell) => (
+                  <button
+                    key={cell.dateKey}
+                    type="button"
+                    onClick={() => setSelectedHeatmapCell(cell)}
+                    title={`${cell.dateKey}: ${cell.minutes} 分钟`}
+                    className={`aspect-square w-full rounded-[4px] transition ${
+                      HEATMAP_COLORS[cell.level]
+                    } ${
+                      selectedHeatmapCell?.dateKey === cell.dateKey
+                        ? 'ring-2 ring-[#0F4C81] ring-offset-1'
+                        : ''
+                    }`}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
+          <span>
+            {selectedHeatmapCell
+              ? `${selectedHeatmapCell.dateKey}：已专注 ${formatMinutes(selectedHeatmapCell.minutes)}`
+              : '点击任意小方格查看当天专注时长'}
+          </span>
+          <div className="flex items-center gap-1">
+            <span>少</span>
+            {([0, 1, 2, 3, 4] as const).map((lv) => (
+              <span
+                key={lv}
+                className={`inline-block h-2.5 w-2.5 rounded-[2px] ${HEATMAP_COLORS[lv]}`}
+              />
+            ))}
+            <span>多</span>
+          </div>
+        </div>
+      </section>
+
       {/* Daily Tasks Section */}
       <section className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <h2 className="text-sm font-bold text-slate-800">今日学习清单</h2>
-          <button
-            type="button"
-            onClick={() => setShowAddTask((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-full bg-[#0F4C81]/10 px-3 py-1 text-xs font-semibold text-[#0F4C81] active:bg-[#0F4C81]/20"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            新建任务
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShowTemplates((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600"
+            >
+              <LayoutTemplate className="h-3.5 w-3.5" />
+              模板
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowAddTask((v) => !v)}
+              className="inline-flex items-center gap-1 rounded-full bg-[#0F4C81]/10 px-3 py-1 text-xs font-semibold text-[#0F4C81] active:bg-[#0F4C81]/20"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              新建任务
+            </button>
+          </div>
         </div>
+
+        {yesterdayCarryoverTasks.length > 0 && (
+          <div className="mt-2.5 flex items-center justify-between gap-2 rounded-2xl border border-sky-200 bg-sky-50/75 px-3 py-2 text-xs">
+            <span className="text-slate-700">
+              昨日还有 <strong className="text-[#0F4C81]">{yesterdayCarryoverTasks.length}</strong> 项未完成任务
+            </span>
+            <button
+              type="button"
+              onClick={() => void handleCarryoverFromYesterday()}
+              className="shrink-0 rounded-full bg-[#0F4C81] px-2.5 py-1 text-[11px] font-semibold text-white"
+            >
+              顺延到今天
+            </button>
+          </div>
+        )}
+
+        {showTemplates && (
+          <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-2.5">
+            {TASK_TEMPLATES.map((tpl) => (
+              <button
+                key={tpl.id}
+                type="button"
+                onClick={() => void handleApplyTemplate(tpl.id)}
+                className="rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-left transition active:bg-sky-50"
+              >
+                <div className="text-xs font-bold text-[#0F4C81]">{tpl.label}</div>
+                <div className="mt-0.5 text-[10px] text-slate-500">
+                  一键追加 {tpl.items.length} 项今日任务
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Subject filter */}
         <div className="no-scrollbar mt-3 flex gap-1.5 overflow-x-auto pb-1">
@@ -511,6 +817,17 @@ export function DashboardPage({
                       <span>预计 {task.estimatedMinutes} 分钟</span>
                     </div>
                   </div>
+                  {!task.completed && (
+                    <button
+                      type="button"
+                      onClick={() => void handlePostponeToTomorrow(task.id)}
+                      className="shrink-0 rounded-lg p-1 text-slate-300 hover:text-[#0F4C81]"
+                      title="顺延到明天"
+                      aria-label="顺延到明天"
+                    >
+                      <CalendarPlus className="h-4 w-4" />
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => handleDeleteTask(task.id)}

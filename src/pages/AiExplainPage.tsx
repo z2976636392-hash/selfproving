@@ -5,12 +5,14 @@ import {
   BookmarkPlus,
   Camera,
   Copy,
+  FileDown,
   FileText,
   History,
   Image as ImageIcon,
   Loader2,
   MessageSquarePlus,
   Paperclip,
+  RotateCcw,
   ScanText,
   Send,
   Settings,
@@ -22,16 +24,19 @@ import { db } from '../db/database';
 import { getTodayDateKey } from '../db/seedData';
 import { AiModelControls } from '../components/AiModelControls';
 import { MarkdownMath } from '../components/MarkdownMath';
-import type {
-  AppSettings,
-  Chapter,
-  ChatMessage,
-  ChatSession,
-  ExplainMode,
-  FileAttachment,
-  FocusSession,
-  MistakeItem,
-  Subject,
+import {
+  ERROR_REASONS,
+  type AppSettings,
+  type Chapter,
+  type ChatMessage,
+  type ChatSession,
+  type ErrorReason,
+  type ExplainDraftPayload,
+  type ExplainMode,
+  type FileAttachment,
+  type FocusSession,
+  type MistakeItem,
+  type Subject,
 } from '../types/models';
 import {
   AI_PERSONAS,
@@ -45,7 +50,15 @@ import {
   formatFileSize,
   parseUploadedFile,
 } from '../utils/fileParser';
-import { captureNativePhoto, isNativePlatform } from '../utils/nativeBridge';
+import {
+  captureNativePhoto,
+  exportTextFile,
+  isNativePlatform,
+} from '../utils/nativeBridge';
+import {
+  formatConversationAsMarkdown,
+  formatSingleNoteAsMarkdown,
+} from '../utils/noteExport';
 import { createId } from '../utils/stats';
 
 interface AiExplainPageProps {
@@ -56,6 +69,8 @@ interface AiExplainPageProps {
   focusSessions: FocusSession[];
   chatSessions: ChatSession[];
   chatMessages: ChatMessage[];
+  pendingDraft?: ExplainDraftPayload | null;
+  onConsumeDraft?: () => void;
   onOpenAiSettings: () => void;
 }
 
@@ -73,6 +88,8 @@ export function AiExplainPage({
   focusSessions,
   chatSessions,
   chatMessages,
+  pendingDraft,
+  onConsumeDraft,
   onOpenAiSettings,
 }: AiExplainPageProps) {
   const enabledSubjects = useMemo(
@@ -96,6 +113,7 @@ export function AiExplainPage({
   const [streamingReasoning, setStreamingReasoning] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  const [lastSavedMistakeId, setLastSavedMistakeId] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
@@ -136,6 +154,34 @@ export function AiExplainPage({
       setSubjectId(enabledSubjects[0].id);
     }
   }, [enabledSubjects, subjectId]);
+
+  useEffect(() => {
+    if (!pendingDraft) return;
+    if (pendingDraft.subjectId && enabledSubjects.some((s) => s.id === pendingDraft.subjectId)) {
+      setSubjectId(pendingDraft.subjectId);
+    }
+    if (pendingDraft.mode) {
+      setExplainMode(pendingDraft.mode);
+    }
+    setActiveSessionId(null);
+    setInputText(pendingDraft.prompt);
+    setPendingAttachments(
+      pendingDraft.imageDataUrl
+        ? [
+            {
+              id: createId('att'),
+              name: '错题原图.jpg',
+              mimeType: 'image/jpeg',
+              size: Math.round((pendingDraft.imageDataUrl.length * 3) / 4),
+              kind: 'image',
+              dataUrl: pendingDraft.imageDataUrl,
+            },
+          ]
+        : [],
+    );
+    setErrorMsg(null);
+    onConsumeDraft?.();
+  }, [pendingDraft, enabledSubjects, onConsumeDraft]);
 
   useEffect(() => {
     if (stickToBottomRef.current) {
@@ -382,8 +428,9 @@ export function AiExplainPage({
       prevUser?.imageDataUrl ||
       prevUser?.attachments?.find((a) => a.kind === 'image')?.dataUrl;
     const ts = Date.now();
+    const newId = createId('mistake');
     await db.mistakes.add({
-      id: createId('mistake'),
+      id: newId,
       subjectId,
       title: (prevUser?.content || 'AI 讲解收录错题').slice(0, 32),
       questionText: prevUser?.content || '',
@@ -396,7 +443,143 @@ export function AiExplainPage({
       nextReviewAt: ts,
       createdAt: ts,
     });
-    showToast('已连同题图收录到错题本');
+    setLastSavedMistakeId(newId);
+    showToast('已连同题图收录到错题本（可点击下方修改错因）');
+  };
+
+  const handleUpdateSavedMistakeReason = async (reason: ErrorReason) => {
+    if (!lastSavedMistakeId) return;
+    await db.mistakes.update(lastSavedMistakeId, { errorReason: reason });
+    setLastSavedMistakeId(null);
+    showToast(`错因已更新为「${reason}」`);
+  };
+
+  const handleRegenerateMessage = async (assistantMsg: ChatMessage, idx: number) => {
+    if (isStreaming || !activeSessionId) return;
+    const err = validateAiConfig(settings.aiConfig);
+    if (err) {
+      setErrorMsg(err);
+      return;
+    }
+    const priorMessages = currentMessages.slice(0, idx);
+    if (!priorMessages.some((m) => m.role === 'user')) return;
+
+    await db.chatMessages.delete(assistantMsg.id);
+    setErrorMsg(null);
+    stickToBottomRef.current = true;
+    setShowScrollBottom(false);
+    setIsStreaming(true);
+    setStreamingContent('');
+    setStreamingReasoning('');
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    const todayKey = getTodayDateKey();
+    const todayFocusMinutes = focusSessions
+      .filter((s) => s.dateKey === todayKey)
+      .reduce((sum, s) => sum + s.durationMinutes, 0);
+    const contextSummary = settings.aiConfig.includeProgressContext
+      ? buildProgressContextSummary({
+          settings,
+          subjects,
+          chapters,
+          mistakes,
+          todayFocusMinutes,
+        })
+      : undefined;
+    const customSystemPrompt = buildExplainSystemPrompt({
+      subjectLabel: currentSubject?.name ?? '考研综合',
+      mode: explainMode,
+    });
+
+    let finalText = '';
+    let finalReasoning = '';
+    try {
+      const result = await streamChatCompletion({
+        config: settings.aiConfig,
+        personaId: 'explain',
+        history: priorMessages.map((m) => ({
+          role: m.role,
+          content: m.content,
+          imageDataUrl: m.imageDataUrl,
+          attachments: m.attachments,
+        })),
+        contextSummary,
+        customSystemPrompt,
+        signal: controller.signal,
+        onDelta: (_delta, acc) => {
+          finalText = acc;
+          setStreamingContent(acc);
+        },
+        onReasoningDelta: (_delta, accR) => {
+          finalReasoning = accR;
+          setStreamingReasoning(accR);
+        },
+      });
+      finalText = result.content || finalText;
+      finalReasoning = result.reasoning || finalReasoning;
+    } catch (e) {
+      if ((e as Error)?.name !== 'AbortError') {
+        setErrorMsg((e as Error)?.message || '重新生成失败，请检查网络与接口');
+      }
+    } finally {
+      setIsStreaming(false);
+      abortRef.current = null;
+      if (finalText.trim()) {
+        await db.chatMessages.add({
+          id: createId('msg'),
+          sessionId: activeSessionId,
+          role: 'assistant',
+          content: finalText,
+          reasoning: finalReasoning.trim() || undefined,
+          createdAt: Date.now(),
+        });
+        await db.chatSessions.update(activeSessionId, { updatedAt: Date.now() });
+      }
+      setStreamingContent('');
+      setStreamingReasoning('');
+    }
+  };
+
+  const handleExportSessionNote = async () => {
+    if (currentMessages.length === 0) return;
+    const activeSess = explainSessions.find((s) => s.id === activeSessionId);
+    const title = activeSess?.title || `AI讲解-${currentSubject?.shortName ?? '考研'}`;
+    const md = formatConversationAsMarkdown({
+      title,
+      sectionLabel: `AI 讲解 · ${currentSubject?.name ?? '考研综合'}`,
+      messages: currentMessages,
+    });
+    const res = await exportTextFile(
+      `${title.replace(/[\\/:*?"<>|]/g, '_')}-${getTodayDateKey()}.md`,
+      md,
+      'text/markdown;charset=utf-8',
+      '导出 AI 讲解笔记',
+    );
+    showToast(res.method === 'share' ? '已调起分享导出 Markdown 笔记' : '已下载 Markdown 笔记');
+  };
+
+  const handleExportSingleNote = async (msg: ChatMessage, idx: number) => {
+    const prevUser = [...currentMessages.slice(0, idx)]
+      .reverse()
+      .find((m) => m.role === 'user');
+    const firstLine =
+      msg.content.split('\n').find((l) => l.trim().length > 0)?.replace(/^#+\s*/, '') ||
+      'AI讲解笔记';
+    const md = formatSingleNoteAsMarkdown({
+      title: firstLine.slice(0, 36),
+      question: prevUser?.content,
+      reasoning: msg.reasoning,
+      content: msg.content,
+    });
+    const res = await exportTextFile(
+      `讲解笔记-${getTodayDateKey()}.md`,
+      md,
+      'text/markdown;charset=utf-8',
+      '导出单条讲解笔记',
+    );
+    showToast(res.method === 'share' ? '已调起分享导出笔记' : '已下载单条笔记');
   };
 
   const handleSaveAsCard = async (content: string) => {
@@ -447,6 +630,17 @@ export function AiExplainPage({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
+            {currentMessages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => void handleExportSessionNote()}
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600"
+                title="导出整段对话为 Markdown 笔记"
+              >
+                <FileDown className="h-3.5 w-3.5" />
+                笔记
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowHistory((v) => !v)}
@@ -759,6 +953,23 @@ export function AiExplainPage({
                         </button>
                         <button
                           type="button"
+                          onClick={() => void handleExportSingleNote(msg, idx)}
+                          className="inline-flex items-center gap-1 hover:text-[#0F4C81]"
+                        >
+                          <FileDown className="h-3 w-3" />
+                          导出.md
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isStreaming}
+                          onClick={() => void handleRegenerateMessage(msg, idx)}
+                          className="inline-flex items-center gap-1 hover:text-[#0F4C81] disabled:opacity-40"
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                          重答
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => handleSaveAsMistake(msg.content, idx)}
                           className="inline-flex items-center gap-1 hover:text-[#0F4C81]"
                         >
@@ -811,8 +1022,22 @@ export function AiExplainPage({
         )}
 
         {toastMsg && (
-          <div className="rounded-xl bg-slate-800 px-3 py-1.5 text-center text-xs text-white">
-            {toastMsg}
+          <div className="space-y-1.5 rounded-2xl bg-slate-800 px-3 py-2 text-center text-xs text-white">
+            <div>{toastMsg}</div>
+            {lastSavedMistakeId && (
+              <div className="flex flex-wrap justify-center gap-1">
+                {ERROR_REASONS.map((r) => (
+                  <button
+                    key={r}
+                    type="button"
+                    onClick={() => void handleUpdateSavedMistakeReason(r)}
+                    className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] hover:bg-white/25"
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
         <div ref={bottomRef} />

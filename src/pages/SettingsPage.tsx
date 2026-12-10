@@ -9,12 +9,14 @@ import {
   Download,
   Eye,
   EyeOff,
+  HardDrive,
   PlugZap,
   Plus,
   RefreshCw,
   RotateCcw,
   Save,
   Search,
+  Sparkles,
   Trash2,
   Upload,
   Wifi,
@@ -29,6 +31,7 @@ import { createDefaultOtaConfig, getTodayDateKey } from '../db/seedData';
 import type {
   AppSettings,
   Chapter,
+  ChatMessage,
   Flashcard,
   FocusSession,
   MistakeItem,
@@ -42,7 +45,16 @@ import {
   switchActiveAiEndpoint,
   upsertAiEndpoint,
 } from '../utils/aiEndpoints';
-import { exportJsonBackupFile, isNativePlatform } from '../utils/nativeBridge';
+import {
+  compressImageToDataUrl,
+  exportJsonBackupFile,
+  isNativePlatform,
+} from '../utils/nativeBridge';
+import {
+  compressOversizedStoredImages,
+  computeStorageFootprint,
+  pruneChatImages,
+} from '../utils/storageCleaner';
 import {
   checkOtaUpdate,
   downloadAndApplyOtaUpdate,
@@ -53,6 +65,7 @@ import {
 import {
   computeDailyStudySeries,
   createId,
+  formatBytes,
   formatMinutes,
 } from '../utils/stats';
 
@@ -63,6 +76,7 @@ interface SettingsPageProps {
   focusSessions: FocusSession[];
   mistakes: MistakeItem[];
   flashcards: Flashcard[];
+  chatMessages: ChatMessage[];
   focusAiSection?: boolean;
   onClearFocusAiSection?: () => void;
 }
@@ -76,6 +90,7 @@ export function SettingsPage({
   focusSessions,
   mistakes,
   flashcards,
+  chatMessages,
   focusAiSection,
   onClearFocusAiSection,
 }: SettingsPageProps) {
@@ -126,9 +141,20 @@ export function SettingsPage({
   const [subScore, setSubScore] = useState(100);
   const [subColor, setSubColor] = useState(COLOR_SWATCHES[4]);
 
-  // Backup state
+  // Backup & Storage Cleaner state
   const [includeImagesInExport, setIncludeImagesInExport] = useState(true);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [cleaningStorage, setCleaningStorage] = useState(false);
+  const [storageFeedback, setStorageFeedback] = useState<string | null>(null);
+
+  const storageFootprint = useMemo(
+    () =>
+      computeStorageFootprint({
+        mistakes,
+        chatMessages,
+      }),
+    [mistakes, chatMessages],
+  );
 
   // OTA live-update state
   const mergedOta = { ...createDefaultOtaConfig(), ...settings.otaConfig };
@@ -568,6 +594,48 @@ export function SettingsPage({
     }
     await resetDatabaseToDefaults(db);
     notify('已恢复为初始模板数据');
+  };
+
+  const handlePruneChatImages = async (olderThanDays: number) => {
+    const label = olderThanDays === 0 ? '全部' : `${olderThanDays} 天前`;
+    if (
+      olderThanDays === 0 &&
+      !window.confirm('确定清理全部 AI 对话附图吗？（文字记录、公式笔记与错题本图片都会完整保留）')
+    ) {
+      return;
+    }
+    setCleaningStorage(true);
+    setStorageFeedback(null);
+    try {
+      const { updatedMessages, freedBytes } = await pruneChatImages(db, {
+        olderThanDays,
+      });
+      setStorageFeedback(
+        updatedMessages > 0
+          ? `已清理 ${updatedMessages} 条${label}对话截图，释放 ${formatBytes(freedBytes)} 空间`
+          : `暂无${label}对话截图需要清理`,
+      );
+    } finally {
+      setCleaningStorage(false);
+    }
+  };
+
+  const handleCompressOversizedImages = async () => {
+    setCleaningStorage(true);
+    setStorageFeedback(null);
+    try {
+      const { compressedCount, savedBytes } = await compressOversizedStoredImages(
+        db,
+        compressImageToDataUrl,
+      );
+      setStorageFeedback(
+        compressedCount > 0
+          ? `已无损瘦身 ${compressedCount} 张大图，共节省 ${formatBytes(savedBytes)} 空间`
+          : '当前全部图片体积已很精简，无需额外压缩',
+      );
+    } finally {
+      setCleaningStorage(false);
+    }
   };
 
   return (
@@ -1273,6 +1341,108 @@ export function SettingsPage({
             <Upload className="h-3.5 w-3.5" />
             从 JSON 恢复
           </button>
+        </div>
+
+        {/* Image Storage Monitor & Slimming Panel */}
+        <div className="mt-4 space-y-2.5 border-t border-slate-100 pt-3.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5">
+              <HardDrive className="h-4 w-4 text-[#0F4C81]" />
+              <span className="text-xs font-bold text-slate-800">
+                图片体积监控与瘦身
+              </span>
+            </div>
+            <span className="text-xs font-bold text-[#0F4C81] tabular-nums">
+              共 {formatBytes(storageFootprint.totalBytes)}
+            </span>
+          </div>
+
+          <div className="h-2.5 flex w-full overflow-hidden rounded-full bg-slate-100">
+            {storageFootprint.totalBytes > 0 && (
+              <>
+                <div
+                  className="bg-amber-500"
+                  style={{
+                    width: `${Math.round((storageFootprint.mistakeImageBytes / storageFootprint.totalBytes) * 100)}%`,
+                  }}
+                  title="错题图片"
+                />
+                <div
+                  className="bg-sky-500"
+                  style={{
+                    width: `${Math.round((storageFootprint.chatImageBytes / storageFootprint.totalBytes) * 100)}%`,
+                  }}
+                  title="AI对话图片"
+                />
+                <div
+                  className="bg-emerald-500"
+                  style={{
+                    width: `${Math.round(((storageFootprint.docTextBytes + storageFootprint.otherDataBytes) / storageFootprint.totalBytes) * 100)}%`,
+                  }}
+                  title="文字与题库数据"
+                />
+              </>
+            )}
+          </div>
+
+          <div className="grid grid-cols-3 gap-1.5 text-[10px] text-slate-600">
+            <div className="rounded-xl bg-amber-50/70 px-2 py-1.5">
+              <div className="font-semibold text-amber-800">
+                错题图 ({storageFootprint.mistakeImageCount})
+              </div>
+              <div className="tabular-nums text-amber-700">
+                {formatBytes(storageFootprint.mistakeImageBytes)}
+              </div>
+            </div>
+            <div className="rounded-xl bg-sky-50/70 px-2 py-1.5">
+              <div className="font-semibold text-[#0F4C81]">
+                对话图 ({storageFootprint.chatImageCount})
+              </div>
+              <div className="tabular-nums text-sky-700">
+                {formatBytes(storageFootprint.chatImageBytes)}
+              </div>
+            </div>
+            <div className="rounded-xl bg-emerald-50/70 px-2 py-1.5">
+              <div className="font-semibold text-emerald-800">文字/文档</div>
+              <div className="tabular-nums text-emerald-700">
+                {formatBytes(storageFootprint.docTextBytes + storageFootprint.otherDataBytes)}
+              </div>
+            </div>
+          </div>
+
+          {storageFeedback && (
+            <div className="rounded-xl bg-sky-50 px-3 py-1.5 text-[11px] font-medium text-[#0F4C81]">
+              {storageFeedback}
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={cleaningStorage || storageFootprint.oversizedImageCount === 0}
+              onClick={() => void handleCompressOversizedImages()}
+              className="inline-flex items-center justify-center gap-1 rounded-xl border border-sky-200 bg-sky-50/70 px-2 py-2 text-[11px] font-semibold text-[#0F4C81] disabled:opacity-45"
+            >
+              <Sparkles className="h-3.5 w-3.5 shrink-0" />
+              瘦身大图 ({storageFootprint.oversizedImageCount})
+            </button>
+            <button
+              type="button"
+              disabled={cleaningStorage || storageFootprint.chatImageCount === 0}
+              onClick={() =>
+                void handlePruneChatImages(storageFootprint.oldChatImageCount > 0 ? 30 : 0)
+              }
+              className="inline-flex items-center justify-center gap-1 rounded-xl border border-amber-200 bg-amber-50/70 px-2 py-2 text-[11px] font-semibold text-amber-800 disabled:opacity-45"
+            >
+              <Trash2 className="h-3.5 w-3.5 shrink-0" />
+              {storageFootprint.oldChatImageCount > 0
+                ? `清 30 天前对话图 (${storageFootprint.oldChatImageCount})`
+                : `清空对话附图 (${storageFootprint.chatImageCount})`}
+            </button>
+          </div>
+          <p className="text-[10px] text-slate-400">
+            清理对话附图只会移除聊天中的旧照片，所有文字提问、公式笔记以及错题本图片都会完整保留。
+          </p>
         </div>
 
         <button

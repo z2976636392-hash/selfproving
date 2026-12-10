@@ -6,8 +6,10 @@ import {
   Bot,
   Camera,
   Copy,
+  FileDown,
   History,
   MessageSquarePlus,
+  RotateCcw,
   Send,
   Settings,
   Square,
@@ -38,8 +40,13 @@ import {
 import {
   captureNativePhoto,
   compressImageToDataUrl,
+  exportTextFile,
   isNativePlatform,
 } from '../utils/nativeBridge';
+import {
+  formatConversationAsMarkdown,
+  formatSingleNoteAsMarkdown,
+} from '../utils/noteExport';
 import { createId } from '../utils/stats';
 
 interface AiTutorPageProps {
@@ -345,6 +352,128 @@ export function AiTutorPage({
     }
   };
 
+  const handleRegenerateMessage = async (assistantMsg: ChatMessage, idx: number) => {
+    if (isStreaming || !activeSessionId) return;
+    const err = validateAiConfig(settings.aiConfig);
+    if (err) {
+      setErrorMsg(err);
+      return;
+    }
+    const priorMessages = currentMessages.slice(0, idx);
+    if (!priorMessages.some((m) => m.role === 'user')) return;
+
+    await db.chatMessages.delete(assistantMsg.id);
+    setErrorMsg(null);
+    stickToBottomRef.current = true;
+    setShowScrollBottom(false);
+    setIsStreaming(true);
+    setStreamingContent('');
+    setStreamingReasoning('');
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    const todayKey = getTodayDateKey();
+    const todayFocusMinutes = focusSessions
+      .filter((s) => s.dateKey === todayKey)
+      .reduce((sum, s) => sum + s.durationMinutes, 0);
+    const contextSummary = settings.aiConfig.includeProgressContext
+      ? buildProgressContextSummary({
+          settings,
+          subjects,
+          chapters,
+          mistakes,
+          todayFocusMinutes,
+        })
+      : undefined;
+
+    let finalText = '';
+    let finalReasoning = '';
+    try {
+      const result = await streamChatCompletion({
+        config: settings.aiConfig,
+        personaId,
+        history: priorMessages.map((m) => ({
+          role: m.role,
+          content: m.content,
+          imageDataUrl: m.imageDataUrl,
+        })),
+        contextSummary,
+        signal: controller.signal,
+        onDelta: (_delta, acc) => {
+          finalText = acc;
+          setStreamingContent(acc);
+        },
+        onReasoningDelta: (_delta, accR) => {
+          finalReasoning = accR;
+          setStreamingReasoning(accR);
+        },
+      });
+      finalText = result.content || finalText;
+      finalReasoning = result.reasoning || finalReasoning;
+    } catch (e) {
+      if ((e as Error)?.name !== 'AbortError') {
+        setErrorMsg((e as Error)?.message || '重新生成失败，请检查 AI 接口配置');
+      }
+    } finally {
+      setIsStreaming(false);
+      abortRef.current = null;
+      if (finalText.trim()) {
+        await db.chatMessages.add({
+          id: createId('msg'),
+          sessionId: activeSessionId,
+          role: 'assistant',
+          content: finalText,
+          reasoning: finalReasoning.trim() || undefined,
+          createdAt: Date.now(),
+        });
+        await db.chatSessions.update(activeSessionId, { updatedAt: Date.now() });
+      }
+      setStreamingContent('');
+      setStreamingReasoning('');
+    }
+  };
+
+  const handleExportSessionNote = async () => {
+    if (currentMessages.length === 0) return;
+    const activeSess = sortedSessions.find((s) => s.id === activeSessionId);
+    const title = activeSess?.title || `${currentPersona.name}笔记`;
+    const md = formatConversationAsMarkdown({
+      title,
+      sectionLabel: `AI 考研助教 · ${currentPersona.name}`,
+      messages: currentMessages,
+    });
+    const res = await exportTextFile(
+      `${title.replace(/[\\/:*?"<>|]/g, '_')}-${getTodayDateKey()}.md`,
+      md,
+      'text/markdown;charset=utf-8',
+      '导出 AI 助教笔记',
+    );
+    showToast(res.method === 'share' ? '已调起分享导出 Markdown 笔记' : '已下载 Markdown 笔记');
+  };
+
+  const handleExportSingleNote = async (msg: ChatMessage, idx: number) => {
+    const prevUser = [...currentMessages.slice(0, idx)]
+      .reverse()
+      .find((m) => m.role === 'user');
+    const firstLine =
+      msg.content.split('\n').find((l) => l.trim().length > 0)?.replace(/^#+\s*/, '') ||
+      'AI助教笔记';
+    const md = formatSingleNoteAsMarkdown({
+      title: firstLine.slice(0, 36),
+      question: prevUser?.content,
+      reasoning: msg.reasoning,
+      content: msg.content,
+    });
+    const res = await exportTextFile(
+      `助教笔记-${getTodayDateKey()}.md`,
+      md,
+      'text/markdown;charset=utf-8',
+      '导出单条助教笔记',
+    );
+    showToast(res.method === 'share' ? '已调起分享导出笔记' : '已下载单条笔记');
+  };
+
   const hasConversation = currentMessages.length > 0 || isStreaming;
 
   return (
@@ -362,6 +491,17 @@ export function AiTutorPage({
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
+            {currentMessages.length > 0 && (
+              <button
+                type="button"
+                onClick={() => void handleExportSessionNote()}
+                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600"
+                title="导出整段对话为 Markdown 笔记"
+              >
+                <FileDown className="h-3.5 w-3.5" />
+                笔记
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowHistory((v) => !v)}
@@ -572,6 +712,23 @@ export function AiTutorPage({
                         >
                           <Copy className="h-3 w-3" />
                           复制
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleExportSingleNote(msg, idx)}
+                          className="inline-flex items-center gap-1 hover:text-[#0F4C81]"
+                        >
+                          <FileDown className="h-3 w-3" />
+                          导出.md
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isStreaming}
+                          onClick={() => void handleRegenerateMessage(msg, idx)}
+                          className="inline-flex items-center gap-1 hover:text-[#0F4C81] disabled:opacity-40"
+                        >
+                          <RotateCcw className="h-3 w-3" />
+                          重答
                         </button>
                         <button
                           type="button"

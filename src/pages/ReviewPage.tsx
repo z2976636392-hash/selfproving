@@ -3,19 +3,23 @@ import {
   Bot,
   Camera,
   CheckCircle2,
+  Download,
   Eye,
   Plus,
   RotateCw,
+  ScanText,
   Trash2,
   X,
 } from 'lucide-react';
 import { db } from '../db/database';
+import { getTodayDateKey } from '../db/seedData';
 import { MarkdownMath } from '../components/MarkdownMath';
 import {
   ERROR_REASONS,
   type AiDraftPayload,
   type AiPersonaId,
   type ErrorReason,
+  type ExplainDraftPayload,
   type Flashcard,
   type MistakeItem,
   type Subject,
@@ -23,8 +27,10 @@ import {
 import {
   captureNativePhoto,
   compressImageToDataUrl,
+  exportTextFile,
   isNativePlatform,
 } from '../utils/nativeBridge';
+import { formatMistakesAsMarkdown } from '../utils/noteExport';
 import {
   calculateNextSrs,
   formatReviewDueText,
@@ -39,6 +45,7 @@ interface ReviewPageProps {
   mistakes: MistakeItem[];
   flashcards: Flashcard[];
   onAskAi: (draft: AiDraftPayload) => void;
+  onJumpToExplain: (draft: ExplainDraftPayload) => void;
 }
 
 function subjectToPersona(subjectId: string): AiPersonaId {
@@ -53,10 +60,13 @@ export function ReviewPage({
   mistakes,
   flashcards,
   onAskAi,
+  onJumpToExplain,
 }: ReviewPageProps) {
   const [mode, setMode] = useState<'mistakes' | 'flashcards'>('mistakes');
   const [subjectFilter, setSubjectFilter] = useState<string>('all');
+  const [reasonFilter, setReasonFilter] = useState<'all' | ErrorReason>('all');
   const [onlyDueMistakes, setOnlyDueMistakes] = useState(false);
+  const [exportToast, setExportToast] = useState<string | null>(null);
 
   // Mistake creation modal state
   const [showAddMistake, setShowAddMistake] = useState(false);
@@ -95,9 +105,36 @@ export function ReviewPage({
   const filteredMistakes = useMemo(() => {
     return mistakes
       .filter((m) => (subjectFilter === 'all' ? true : m.subjectId === subjectFilter))
+      .filter((m) => (reasonFilter === 'all' ? true : m.errorReason === reasonFilter))
       .filter((m) => (onlyDueMistakes ? isDueForReview(m.nextReviewAt, now) : true))
       .sort((a, b) => a.nextReviewAt - b.nextReviewAt);
-  }, [mistakes, subjectFilter, onlyDueMistakes, now]);
+  }, [mistakes, subjectFilter, reasonFilter, onlyDueMistakes, now]);
+
+  const handleExportMistakes = async () => {
+    if (filteredMistakes.length === 0) return;
+    const labelParts = [
+      subjectFilter === 'all' ? '全部科目' : subjectMap.get(subjectFilter)?.shortName,
+      reasonFilter === 'all' ? '' : reasonFilter,
+      onlyDueMistakes ? '到期复习' : '',
+    ].filter(Boolean);
+    const md = formatMistakesAsMarkdown({
+      mistakes: filteredMistakes,
+      subjects,
+      filterLabel: labelParts.join(' · '),
+    });
+    const res = await exportTextFile(
+      `selfproving-错题本-${getTodayDateKey()}.md`,
+      md,
+      'text/markdown;charset=utf-8',
+      '导出错题复盘清单',
+    );
+    setExportToast(
+      res.method === 'share'
+        ? `已导出 ${filteredMistakes.length} 道错题笔记`
+        : `已下载错题清单（${filteredMistakes.length} 道）`,
+    );
+    setTimeout(() => setExportToast(null), 2600);
+  };
 
   const subjectScopedCards = useMemo(() => {
     return flashcards
@@ -282,7 +319,36 @@ export function ReviewPage({
       {/* MISTAKES MODE */}
       {mode === 'mistakes' && (
         <div className="space-y-3">
-          <div className="flex items-center justify-between">
+          {/* Error reason filter pills */}
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            <button
+              type="button"
+              onClick={() => setReasonFilter('all')}
+              className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                reasonFilter === 'all'
+                  ? 'bg-[#0F4C81] text-white'
+                  : 'bg-white text-slate-500 ring-1 ring-slate-200'
+              }`}
+            >
+              全部错因
+            </button>
+            {ERROR_REASONS.map((reason) => (
+              <button
+                key={reason}
+                type="button"
+                onClick={() => setReasonFilter(reason)}
+                className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                  reasonFilter === reason
+                    ? 'bg-amber-600 text-white'
+                    : 'bg-white text-slate-600 ring-1 ring-slate-200'
+                }`}
+              >
+                {reason}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center justify-between gap-2">
             <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">
               <input
                 type="checkbox"
@@ -292,15 +358,33 @@ export function ReviewPage({
               />
               只看到期复习
             </label>
-            <button
-              type="button"
-              onClick={() => setShowAddMistake((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-full bg-[#0F4C81] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs active:scale-95"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              录入错题
-            </button>
+            <div className="flex items-center gap-1.5">
+              {filteredMistakes.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void handleExportMistakes()}
+                  className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 active:bg-slate-50"
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  导出 .md
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowAddMistake((v) => !v)}
+                className="inline-flex items-center gap-1 rounded-full bg-[#0F4C81] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs active:scale-95"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                录入错题
+              </button>
+            </div>
           </div>
+
+          {exportToast && (
+            <div className="rounded-xl bg-slate-800 px-3 py-1.5 text-center text-xs text-white">
+              {exportToast}
+            </div>
+          )}
 
           {showAddMistake && (
             <form
@@ -494,20 +578,38 @@ export function ReviewPage({
                         <Eye className="h-3.5 w-3.5" />
                         {expanded ? '收起解析与打分' : '查看解析 / 复盘打分'}
                       </button>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onAskAi({
-                            personaId: subjectToPersona(item.subjectId),
-                            prompt: `请帮我深度解析这道${subj?.shortName ?? ''}错题（错因：${item.errorReason}）：\n题目：${item.title}\n${item.questionText ? `题干：${item.questionText}\n` : ''}${item.answerNote ? `我之前的笔记：${item.answerNote}` : '请给出分步解析、易错提醒及同类题解题方法。'}`,
-                            imageDataUrl: item.imageDataUrl,
-                          })
-                        }
-                        className="inline-flex items-center gap-1 rounded-xl bg-[#0F4C81]/10 px-2.5 py-1 text-xs font-semibold text-[#0F4C81]"
-                      >
-                        <Bot className="h-3.5 w-3.5" />
-                        AI 解析此题
-                      </button>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onJumpToExplain({
+                              subjectId: item.subjectId,
+                              mode: 'practice',
+                              mistakeId: item.id,
+                              prompt: `请按「举一反三」模式帮我复盘这道错题（历史错因：${item.errorReason}），先讲透原题关键卡点，再出一道同考点变式题考我：\n题目：${item.title}\n${item.questionText ? `题干：${item.questionText}\n` : ''}${item.answerNote ? `我的旧笔记：${item.answerNote}` : ''}`,
+                              imageDataUrl: item.imageDataUrl,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 rounded-xl bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 ring-1 ring-amber-200/80"
+                        >
+                          <ScanText className="h-3.5 w-3.5" />
+                          讲解变式
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onAskAi({
+                              personaId: subjectToPersona(item.subjectId),
+                              prompt: `请帮我深度解析这道${subj?.shortName ?? ''}错题（错因：${item.errorReason}）：\n题目：${item.title}\n${item.questionText ? `题干：${item.questionText}\n` : ''}${item.answerNote ? `我之前的笔记：${item.answerNote}` : '请给出分步解析、易错提醒及同类题解题方法。'}`,
+                              imageDataUrl: item.imageDataUrl,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 rounded-xl bg-[#0F4C81]/10 px-2.5 py-1 text-xs font-semibold text-[#0F4C81]"
+                        >
+                          <Bot className="h-3.5 w-3.5" />
+                          AI 助教
+                        </button>
+                      </div>
                     </div>
 
                     {expanded && (
