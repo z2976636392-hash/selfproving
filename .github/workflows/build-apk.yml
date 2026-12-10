@@ -112,6 +112,12 @@ jobs:
             npx cap add android
           fi
           npx cap sync android
+          if [ -d resources/android-res ]; then
+            cp -r resources/android-res/* android/app/src/main/res/
+          fi
+          if [ -f android/app/src/main/res/values/styles.xml ] && ! grep -q "android:windowBackground" android/app/src/main/res/values/styles.xml; then
+            sed -i 's|<style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">|<style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">\n        <item name="android:windowBackground">@color/ic_launcher_background</item>|' android/app/src/main/res/values/styles.xml || true
+          fi
           if ! grep -q "usesCleartextTraffic" android/app/src/main/AndroidManifest.xml; then
             sed -i 's/<application/<application android:usesCleartextTraffic="true"/' android/app/src/main/AndroidManifest.xml
           fi

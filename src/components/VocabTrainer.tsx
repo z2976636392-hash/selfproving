@@ -21,6 +21,7 @@ import type {
   VocabProgress,
 } from '../types/models';
 import { calculateNextSrs, isDueForReview, type SrsRating } from '../utils/srs';
+import { hapticLight, hapticSelection } from '../utils/haptics';
 import {
   buildQuizOptions,
   loadHongbaoshuVocab,
@@ -210,6 +211,11 @@ export function VocabTrainer({ vocabProgress, onAskAi }: VocabTrainerProps) {
   };
 
   const handleRateWord = async (entry: VocabEntry, rating: SrsRating) => {
+    if (rating === 'good' || rating === 'easy') {
+      void hapticLight();
+    } else {
+      void hapticSelection();
+    }
     const existing = progressMap.get(entry.id);
     const now = Date.now();
     const baseSrs = existing

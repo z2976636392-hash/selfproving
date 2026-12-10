@@ -3,6 +3,8 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import JSZip from 'jszip';
 import { MarkdownMath, normalizeMathMarkdown } from '../components/MarkdownMath';
+import { hapticLight, hapticSelection, hapticSuccess } from '../utils/haptics';
+import { syncStatusBarTheme } from '../utils/statusBar';
 import {
   exportDatabaseBackup,
   importDatabaseBackup,
@@ -1029,5 +1031,28 @@ describe('安卓系统返回键 LIFO 拦截栈', () => {
     offPass();
     offParent();
     clearBackHandlersForTest();
+  });
+});
+
+describe('触感反馈与状态栏安全降级', () => {
+  it('在非原生或旧底座环境中触感反馈静默降级不抛错', async () => {
+    await expect(hapticLight()).resolves.toBeUndefined();
+    await expect(hapticSelection()).resolves.toBeUndefined();
+    await expect(hapticSuccess()).resolves.toBeUndefined();
+  });
+
+  it('状态栏主题同步能安全更新页面 theme-color 并在非原生环境静默返回', async () => {
+    const meta = document.createElement('meta');
+    meta.setAttribute('name', 'theme-color');
+    meta.setAttribute('content', '#0F4C81');
+    document.head.appendChild(meta);
+
+    await expect(syncStatusBarTheme('dark')).resolves.toBeUndefined();
+    expect(meta.getAttribute('content')).toBe('#141413');
+
+    await expect(syncStatusBarTheme('light')).resolves.toBeUndefined();
+    expect(meta.getAttribute('content')).toBe('#F6F6F3');
+
+    meta.remove();
   });
 });

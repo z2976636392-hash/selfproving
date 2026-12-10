@@ -7,12 +7,16 @@ import {
   Clock,
   Flame,
   LayoutTemplate,
+  Maximize2,
+  Minimize2,
+  Moon,
   Pause,
   Play,
   Plus,
   RotateCcw,
   Sparkles,
   Square,
+  Sun,
   Trash2,
 } from 'lucide-react';
 import { db } from '../db/database';
@@ -23,6 +27,8 @@ import type {
   StudyTask,
   Subject,
 } from '../types/models';
+import { useBackHandler } from '../utils/backHandler';
+import { hapticLight, hapticSelection, hapticSuccess } from '../utils/haptics';
 import {
   computeElapsedSeconds,
   formatStopwatchClock,
@@ -30,6 +36,7 @@ import {
   saveStopwatchState,
   triggerPomodoroCompleteAlert,
 } from '../utils/pomodoroStorage';
+import { syncStatusBarTheme } from '../utils/statusBar';
 import {
   computeStudyHeatmap,
   computeStudyStreak,
@@ -50,6 +57,9 @@ interface DashboardPageProps {
   onJumpToEnglishJournals: () => void;
   onJumpToEnglishVocab: () => void;
 }
+
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+const WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
 
 const HEATMAP_COLORS: Record<0 | 1 | 2 | 3 | 4, string> = {
   0: 'bg-zinc-100',
@@ -125,6 +135,21 @@ export function DashboardPage({
     computeElapsedSeconds(initialStopwatch),
   );
   const [timerFeedback, setTimerFeedback] = useState<string | null>(null);
+  const [zenMode, setZenMode] = useState(false);
+  const [zenTheme, setZenTheme] = useState<'light' | 'dark'>('light');
+
+  useBackHandler(zenMode, () => setZenMode(false));
+
+  useEffect(() => {
+    if (zenMode && zenTheme === 'dark') {
+      void syncStatusBarTheme('dark');
+    } else {
+      void syncStatusBarTheme('light');
+    }
+    return () => {
+      void syncStatusBarTheme('light');
+    };
+  }, [zenMode, zenTheme]);
 
   // Task creation, carryover, templates & filtering state
   const [taskFilter, setTaskFilter] = useState<string>('all');
@@ -264,6 +289,7 @@ export function DashboardPage({
   const formattedClock = formatStopwatchClock(elapsedSeconds);
 
   const handleToggleTimer = () => {
+    void hapticLight();
     if (isRunning) {
       const currentElapsed = computeElapsedSeconds({
         isRunning: true,
@@ -324,6 +350,7 @@ export function DashboardPage({
     setStartedAt(null);
     setAccumulatedSeconds(0);
     setElapsedSeconds(0);
+    void hapticSuccess();
     triggerPomodoroCompleteAlert();
     await recordFocusMinutes(mins, '专注结束！');
   };
@@ -383,6 +410,11 @@ export function DashboardPage({
   };
 
   const handleToggleTask = async (task: StudyTask) => {
+    if (!task.completed) {
+      void hapticSuccess();
+    } else {
+      void hapticSelection();
+    }
     await db.tasks.update(task.id, {
       completed: !task.completed,
       completedAt: !task.completed ? Date.now() : undefined,
@@ -393,25 +425,38 @@ export function DashboardPage({
     await db.tasks.delete(taskId);
   };
 
+  const nowDate = new Date();
+  const editorialDateLabel = `${MONTHS[nowDate.getMonth()]} ${String(nowDate.getDate()).padStart(2, '0')} · ${WEEKDAYS[nowDate.getDay()]}`;
+  const isZenDark = zenTheme === 'dark';
+
   return (
-    <div className="space-y-4 pb-24">
+    <div className="space-y-4 pb-28">
       {/* Editorial Minimalist Masthead */}
-      <section className="pt-1 pb-1">
+      <section className="pt-2.5 pb-1.5">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-[11px] font-medium tracking-wide text-zinc-400">
-              {settings.targetSchool} · {settings.targetMajor}
-            </div>
-            <div className="mt-1 flex items-baseline gap-2">
-              <h1 className="text-[28px] font-extrabold tracking-tight text-zinc-900 tabular-nums leading-none">
-                {daysLeft}
-              </h1>
-              <span className="text-sm font-semibold text-zinc-500">
-                天后初试（{settings.examDate}）
+            <div className="flex items-center gap-2 text-[10.5px] font-semibold tracking-[0.14em] text-zinc-400">
+              <span>{editorialDateLabel}</span>
+              <span className="text-zinc-300">/</span>
+              <span className="truncate font-medium tracking-normal">
+                {settings.targetSchool} · {settings.targetMajor}
               </span>
             </div>
+            <div className="mt-2 flex items-baseline gap-2.5">
+              <h1 className="font-editorial-serif text-[46px] font-bold tracking-tight text-zinc-900 tabular-nums leading-none">
+                {daysLeft}
+              </h1>
+              <div className="flex flex-col">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#0F4C81]">
+                  Days Left
+                </span>
+                <span className="text-xs font-medium text-zinc-500">
+                  初试 {settings.examDate}
+                </span>
+              </div>
+            </div>
             {settings.motto && (
-              <p className="mt-1.5 truncate text-[11px] text-zinc-400">{settings.motto}</p>
+              <p className="mt-2 truncate text-[11px] text-zinc-400">{settings.motto}</p>
             )}
           </div>
           <button
@@ -482,11 +527,25 @@ export function DashboardPage({
               <span className="inline-block h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
             )}
           </div>
-          <span className="rounded-full bg-[#F6F6F3] px-2.5 py-0.5 text-[10px] font-medium text-zinc-500 tabular-nums">
-            {currentSubjectTodayMinutes > 0
-              ? `${subjectMap.get(focusSubjectId)?.shortName ?? ''}今日 ${formatMinutes(currentSubjectTodayMinutes)}`
-              : '正向不限时'}
-          </span>
+          <div className="flex items-center gap-1.5">
+            <span className="rounded-full bg-[#F6F6F3] px-2.5 py-0.5 text-[10px] font-medium text-zinc-500 tabular-nums">
+              {currentSubjectTodayMinutes > 0
+                ? `${subjectMap.get(focusSubjectId)?.shortName ?? ''}今日 ${formatMinutes(currentSubjectTodayMinutes)}`
+                : '正向不限时'}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                void hapticLight();
+                setZenMode(true);
+              }}
+              className="inline-flex items-center gap-1 rounded-full border border-black/[0.07] bg-white px-2.5 py-0.5 text-[10.5px] font-medium text-zinc-600 shadow-2xs active:scale-95"
+              aria-label="进入全屏禅模式"
+            >
+              <Maximize2 className="h-3 w-3 text-[#0F4C81]" />
+              禅模式
+            </button>
+          </div>
         </div>
 
         {/* Subject Pills */}
@@ -825,6 +884,177 @@ export function DashboardPage({
           </div>
         </div>
       </section>
+
+      {/* Full-Screen Zen Focus Mode */}
+      {zenMode && (
+        <div
+          className={`fixed inset-0 z-50 mx-auto flex w-full max-w-md flex-col justify-between px-6 py-6 transition-colors duration-300 safe-top safe-bottom ${
+            isZenDark
+              ? 'bg-[#141413] text-[#F5F5F0]'
+              : 'bg-[#F6F6F3] text-zinc-900'
+          }`}
+        >
+          {/* Zen Top Bar */}
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  isRunning
+                    ? 'animate-pulse bg-emerald-500'
+                    : isZenDark
+                      ? 'bg-zinc-600'
+                      : 'bg-zinc-400'
+                }`}
+              />
+              <span
+                className={`text-xs font-medium tracking-wider ${
+                  isZenDark ? 'text-zinc-400' : 'text-zinc-500'
+                }`}
+              >
+                {isRunning ? '专注计时中' : elapsedSeconds > 0 ? '已暂停' : 'ZEN MODE'}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  void hapticSelection();
+                  setZenTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium transition active:scale-95 ${
+                  isZenDark
+                    ? 'border border-white/10 bg-white/[0.06] text-zinc-300'
+                    : 'border border-black/[0.07] bg-white text-zinc-700 shadow-2xs'
+                }`}
+                aria-label="切换禅模式底色"
+              >
+                {isZenDark ? (
+                  <>
+                    <Sun className="h-3.5 w-3.5 text-amber-300" />
+                    暖石浅色
+                  </>
+                ) : (
+                  <>
+                    <Moon className="h-3.5 w-3.5 text-[#0F4C81]" />
+                    暖炭深色
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void hapticLight();
+                  setZenMode(false);
+                }}
+                className={`flex h-8 w-8 items-center justify-center rounded-full transition active:scale-95 ${
+                  isZenDark
+                    ? 'border border-white/10 bg-white/[0.06] text-zinc-300'
+                    : 'border border-black/[0.07] bg-white text-zinc-600 shadow-2xs'
+                }`}
+                aria-label="退出全屏禅模式"
+              >
+                <Minimize2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Zen Center Clock & Breathing Ring */}
+          <div className="relative flex flex-col items-center justify-center py-8">
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute h-64 w-64 rounded-full border transition-all duration-1000 ${
+                isRunning ? 'animate-pulse scale-105' : 'scale-100'
+              } ${
+                isZenDark
+                  ? 'border-white/[0.08] shadow-[0_0_60px_rgba(255,255,255,0.04)]'
+                  : 'border-[#0F4C81]/[0.12] shadow-[0_0_60px_rgba(15,76,129,0.06)]'
+              }`}
+            />
+            <div
+              aria-hidden="true"
+              className={`pointer-events-none absolute h-52 w-52 rounded-full border ${
+                isZenDark ? 'border-white/[0.05]' : 'border-black/[0.04]'
+              }`}
+            />
+
+            <span
+              className={`mb-3 text-[11px] font-semibold tracking-[0.18em] uppercase ${
+                isZenDark ? 'text-zinc-400' : 'text-zinc-500'
+              }`}
+            >
+              {subjectMap.get(focusSubjectId)?.name ?? '专注学习'}
+            </span>
+            <div className="relative text-[56px] font-light tracking-tight tabular-nums leading-none">
+              {formattedClock}
+            </div>
+            <span
+              className={`mt-4 text-[11px] ${
+                isZenDark ? 'text-zinc-500' : 'text-zinc-400'
+              }`}
+            >
+              {isRunning
+                ? '锁屏与切后台不中断计时'
+                : elapsedSeconds > 0
+                  ? '点击继续或完成并记录'
+                  : '点击下方按钮开始专注'}
+            </span>
+          </div>
+
+          {/* Zen Bottom Controls */}
+          <div className="flex items-center justify-center gap-3 pb-4">
+            <button
+              type="button"
+              onClick={handleToggleTimer}
+              className={`inline-flex h-12 items-center gap-2 rounded-full px-6 text-sm font-semibold transition active:scale-95 ${
+                isZenDark
+                  ? 'bg-[#F5F5F0] text-[#141413]'
+                  : 'bg-zinc-900 text-white shadow-sm'
+              }`}
+            >
+              {isRunning ? (
+                <>
+                  <Pause className="h-4 w-4" />
+                  暂停
+                </>
+              ) : (
+                <>
+                  <Play className="h-4 w-4" />
+                  {elapsedSeconds > 0 ? '继续' : '开始专注'}
+                </>
+              )}
+            </button>
+
+            {(isRunning || elapsedSeconds > 0) && (
+              <button
+                type="button"
+                onClick={() => {
+                  void handleStopAndRecord().then(() => setZenMode(false));
+                }}
+                className="inline-flex h-12 items-center gap-1.5 rounded-full bg-[#0F4C81] px-5 text-sm font-semibold text-white shadow-sm transition active:scale-95"
+              >
+                <Square className="h-3.5 w-3.5 fill-current" />
+                完成并记录
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={() => {
+                void hapticLight();
+                setZenMode(false);
+              }}
+              className={`inline-flex h-12 items-center justify-center rounded-full px-4 text-xs font-medium transition active:scale-95 ${
+                isZenDark
+                  ? 'border border-white/10 bg-white/[0.06] text-zinc-300'
+                  : 'border border-black/[0.08] bg-white text-zinc-600'
+              }`}
+            >
+              退出全屏
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

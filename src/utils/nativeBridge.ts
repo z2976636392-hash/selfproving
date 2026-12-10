@@ -2,20 +2,14 @@ import { Capacitor } from '@capacitor/core';
 import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
-import { StatusBar, Style } from '@capacitor/status-bar';
+import { syncStatusBarTheme } from './statusBar';
 
 export function isNativePlatform(): boolean {
   return Capacitor.isNativePlatform();
 }
 
 export async function initNativeStatusBar(): Promise<void> {
-  if (!isNativePlatform()) return;
-  try {
-    await StatusBar.setStyle({ style: Style.Dark });
-    await StatusBar.setBackgroundColor({ color: '#0F4C81' });
-  } catch {
-    // Ignore on platforms where status bar styling is unavailable
-  }
+  await syncStatusBarTheme('light');
 }
 
 export function compressImageToDataUrl(

@@ -147,7 +147,7 @@ export function SettingsPage({
   if (activeSection) {
     const meta = SECTION_META[activeSection];
     return (
-      <div className="space-y-3.5 pb-24">
+      <div className="space-y-3.5 pb-28">
         <header className="flex items-center gap-2.5 pt-1">
           <button
             type="button"
@@ -208,7 +208,7 @@ export function SettingsPage({
   const aiTrailingLabel = activeEndpoint?.model || '待设置';
 
   return (
-    <div className="space-y-4 pb-24">
+    <div className="space-y-4 pb-28">
       {/* Minimalist Profile Masthead */}
       <header className="flex items-start justify-between gap-2 pt-1">
         <div className="min-w-0">

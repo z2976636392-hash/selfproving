@@ -201,7 +201,7 @@ export function SubjectsPage({
   );
 
   return (
-    <div className="space-y-3 pb-24">
+    <div className="space-y-3 pb-28">
       {/* Compact Minimalist Top Chrome */}
       <header className="space-y-2.5 pt-1">
         <div className="flex items-center justify-between gap-2">

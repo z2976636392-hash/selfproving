@@ -196,7 +196,7 @@ export default function App() {
         <main
           className={
             isChatTab
-              ? 'flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-2 pb-[calc(4.15rem+env(safe-area-inset-bottom,0px))]'
+              ? 'flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-2 pb-[calc(5.15rem+env(safe-area-inset-bottom,0px))]'
               : 'px-4 pt-3'
           }
         >
@@ -334,7 +334,7 @@ export default function App() {
         </main>
 
         {exitToastVisible && (
-          <div className="pointer-events-none fixed bottom-20 left-1/2 z-50 -translate-x-1/2 rounded-full bg-zinc-900/90 px-4 py-1.5 text-xs font-medium text-white shadow-lg">
+          <div className="pointer-events-none fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full bg-zinc-900/90 px-4 py-1.5 text-xs font-medium text-white shadow-lg">
             再按一次退出应用
           </div>
         )}

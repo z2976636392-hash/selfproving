@@ -30,6 +30,7 @@ import {
   exportTextFile,
   isNativePlatform,
 } from '../utils/nativeBridge';
+import { hapticSelection } from '../utils/haptics';
 import { formatMistakesAsMarkdown } from '../utils/noteExport';
 import {
   calculateNextSrs,
@@ -267,7 +268,7 @@ export function ReviewPage({
   const totalDueCardsCount = flashcards.filter((c) => isDueForReview(c.nextReviewAt, now)).length;
 
   return (
-    <div className="space-y-3 pb-24 pt-1">
+    <div className="space-y-3 pb-28 pt-1">
       {/* Apple-Style Segmented Control */}
       <div className="grid grid-cols-2 rounded-xl bg-black/[0.05] p-0.5">
         <button
@@ -793,7 +794,10 @@ export function ReviewPage({
               <div className="space-y-3">
                 <div
                   key={`${activeCard.id}-${isFlipped ? 'back' : 'front'}`}
-                  onClick={() => setIsFlipped((f) => !f)}
+                  onClick={() => {
+                    void hapticSelection();
+                    setIsFlipped((f) => !f);
+                  }}
                   className="animate-card-flip apple-card min-h-[260px] cursor-pointer rounded-2xl p-5 transition active:scale-[0.99]"
                 >
                   <div className="flex items-center justify-between text-xs">

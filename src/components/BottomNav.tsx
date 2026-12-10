@@ -5,6 +5,7 @@ import {
   Sparkles,
   UserRoundCog,
 } from 'lucide-react';
+import { hapticSelection } from '../utils/haptics';
 
 export type TabKey =
   | 'dashboard'
@@ -35,26 +36,31 @@ export function BottomNav({ activeTab, dueReviewCount, onSelect }: BottomNavProp
   return (
     <nav
       aria-label="底部主导航"
-      className="fixed bottom-0 left-1/2 z-40 w-full max-w-md -translate-x-1/2 border-t border-black/[0.06] bg-white/88 backdrop-blur-xl safe-bottom"
+      className="fixed bottom-[calc(0.65rem+env(safe-area-inset-bottom,0px))] left-1/2 z-40 w-[calc(100%-2rem)] max-w-[calc(28rem-2rem)] -translate-x-1/2 rounded-full border border-black/[0.07] bg-white/82 px-1.5 py-1.5 shadow-[0_10px_30px_-8px_rgba(24,24,27,0.14),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-2xl"
     >
-      <div className="grid grid-cols-5 px-2 py-1.5">
+      <div className="grid grid-cols-5 items-center gap-0.5">
         {NAV_ITEMS.map(({ key, label, Icon }) => {
           const isActive = activeTab === key;
           return (
             <button
               key={key}
               type="button"
-              onClick={() => onSelect(key)}
-              className={`relative flex flex-col items-center justify-center gap-1 rounded-xl py-1 transition-colors ${
+              onClick={() => {
+                if (key !== activeTab) {
+                  void hapticSelection();
+                }
+                onSelect(key);
+              }}
+              className={`relative flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 transition-all active:scale-95 ${
                 isActive
-                  ? 'text-[#0F4C81] font-semibold'
+                  ? 'bg-[#0F4C81]/[0.09] text-[#0F4C81] font-semibold'
                   : 'text-zinc-400 hover:text-zinc-600'
               }`}
             >
               <div className="relative">
                 <Icon
-                  className={`h-[19px] w-[19px] ${
-                    isActive ? 'stroke-[2.2]' : 'stroke-[1.7]'
+                  className={`h-[18px] w-[18px] ${
+                    isActive ? 'stroke-[2.25]' : 'stroke-[1.75]'
                   }`}
                 />
                 {key === 'review' && dueReviewCount > 0 && (
@@ -63,7 +69,7 @@ export function BottomNav({ activeTab, dueReviewCount, onSelect }: BottomNavProp
                   </span>
                 )}
               </div>
-              <span className="text-[10.5px] leading-none tracking-tight">{label}</span>
+              <span className="text-[10px] leading-none tracking-tight">{label}</span>
             </button>
           );
         })}

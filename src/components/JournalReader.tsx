@@ -346,9 +346,14 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
         : null;
 
     return (
-      <div className="fixed inset-0 z-50 mx-auto flex w-full max-w-md flex-col bg-[#FAF9F5] shadow-2xl safe-top safe-bottom">
+      <div className="fixed inset-0 z-50 mx-auto flex w-full max-w-md flex-col overflow-hidden bg-[#FAF9F5] shadow-2xl safe-top safe-bottom">
+        {/* Subtle Paper Fiber Texture Overlay */}
+        <div
+          aria-hidden="true"
+          className="paper-grain-overlay pointer-events-none absolute inset-0 z-0 opacity-[0.028]"
+        />
         {/* Clean Standalone Reader Top Bar */}
-        <header className="shrink-0 space-y-2 border-b border-zinc-200/80 bg-[#FAF9F5]/95 px-3.5 py-2.5 backdrop-blur-md">
+        <header className="relative z-10 shrink-0 space-y-2 border-b border-zinc-200/80 bg-[#FAF9F5]/95 px-3.5 py-2.5 backdrop-blur-md">
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
