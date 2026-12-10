@@ -121,10 +121,22 @@ export default function App() {
     );
   }
 
+  const isChatTab = activeTab === 'explain' || activeTab === 'ai';
+
   return (
-    <div className="min-h-[100dvh] bg-slate-200/60">
-      <div className="mx-auto min-h-[100dvh] w-full max-w-md bg-[#F5F7FA] shadow-xl safe-top">
-        <main className="px-4 pt-3">
+    <div className={isChatTab ? 'h-[100dvh] overflow-hidden bg-slate-200/60' : 'min-h-[100dvh] bg-slate-200/60'}>
+      <div
+        className={`mx-auto w-full max-w-md bg-[#F5F7FA] shadow-xl safe-top ${
+          isChatTab ? 'flex h-full flex-col overflow-hidden' : 'min-h-[100dvh]'
+        }`}
+      >
+        <main
+          className={
+            isChatTab
+              ? 'flex min-h-0 flex-1 flex-col overflow-hidden px-4 pt-2 pb-[calc(4.15rem+env(safe-area-inset-bottom,0px))]'
+              : 'px-4 pt-3'
+          }
+        >
           {availableOta && (
             <div className="mb-3 rounded-2xl border border-sky-200 bg-sky-50 px-3.5 py-2.5 text-xs text-[#0F4C81] shadow-2xs">
               <div className="flex items-center justify-between gap-2">

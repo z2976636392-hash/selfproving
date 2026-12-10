@@ -29,6 +29,8 @@
 }
 
 .markdown-math {
+  min-width: 0;
+  max-width: 100%;
   line-height: 1.7;
   word-break: break-word;
   overflow-wrap: anywhere;
