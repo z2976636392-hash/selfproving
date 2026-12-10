@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
   Bot,
+  Check,
   CheckCircle2,
   CloudDownload,
   Database,
   Download,
   Eye,
   EyeOff,
+  PlugZap,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -33,6 +35,13 @@ import type {
   Subject,
 } from '../types/models';
 import { fetchAvailableModels, testAiConnection } from '../utils/aiClient';
+import {
+  deleteAiEndpoint,
+  deriveEndpointName,
+  getAiEndpointState,
+  switchActiveAiEndpoint,
+  upsertAiEndpoint,
+} from '../utils/aiEndpoints';
 import { exportJsonBackupFile, isNativePlatform } from '../utils/nativeBridge';
 import {
   checkOtaUpdate,
@@ -80,7 +89,18 @@ export function SettingsPage({
   const [dailyGoalMinutes, setDailyGoalMinutes] = useState(settings.dailyGoalMinutes);
   const [motto, setMotto] = useState(settings.motto);
 
-  // AI settings state (blank by default as requested)
+  // Multi-endpoint AI settings state (blank by default as requested)
+  const endpointState = useMemo(
+    () => getAiEndpointState(settings.aiConfig),
+    [settings.aiConfig],
+  );
+  const [editingEndpointId, setEditingEndpointId] = useState<string | null>(
+    endpointState.activeEndpoint?.id ?? null,
+  );
+  const [isCreatingEndpoint, setIsCreatingEndpoint] = useState(false);
+  const [endpointName, setEndpointName] = useState(
+    endpointState.activeEndpoint?.name ?? '',
+  );
   const [baseUrl, setBaseUrl] = useState(settings.aiConfig.baseUrl);
   const [apiKey, setApiKey] = useState(settings.aiConfig.apiKey);
   const [model, setModel] = useState(settings.aiConfig.model);
@@ -136,19 +156,36 @@ export function SettingsPage({
     setExamDate(settings.examDate);
     setDailyGoalMinutes(settings.dailyGoalMinutes);
     setMotto(settings.motto);
-    setBaseUrl(settings.aiConfig.baseUrl);
-    setApiKey(settings.aiConfig.apiKey);
-    setModel(settings.aiConfig.model);
     setIncludeProgressContext(settings.aiConfig.includeProgressContext);
-    if (Array.isArray(settings.aiConfig.availableModels)) {
-      setAvailableModels(settings.aiConfig.availableModels);
+
+    if (!isCreatingEndpoint) {
+      const state = getAiEndpointState(settings.aiConfig);
+      const target =
+        state.endpoints.find((ep) => ep.id === editingEndpointId) ??
+        state.activeEndpoint;
+      if (target) {
+        setEditingEndpointId(target.id);
+        setEndpointName(target.name);
+        setBaseUrl(target.baseUrl);
+        setApiKey(target.apiKey);
+        setModel(target.model);
+        setAvailableModels(target.availableModels ?? []);
+      } else {
+        setEditingEndpointId(null);
+        setEndpointName('');
+        setBaseUrl(settings.aiConfig.baseUrl);
+        setApiKey(settings.aiConfig.apiKey);
+        setModel(settings.aiConfig.model);
+        setAvailableModels(settings.aiConfig.availableModels ?? []);
+      }
     }
+
     const nextOta = { ...createDefaultOtaConfig(), ...settings.otaConfig };
     setOtaManifestUrl(nextOta.manifestUrl);
     setOtaAutoCheck(nextOta.autoCheck);
     setOtaUseMirror(nextOta.useChinaMirror);
     setOtaMirrorPrefix(nextOta.mirrorPrefix);
-  }, [settings]);
+  }, [settings, isCreatingEndpoint, editingEndpointId]);
 
   useEffect(() => {
     if (focusAiSection) {
@@ -195,20 +232,91 @@ export function SettingsPage({
     notify('考研目标与倒计时设置已保存');
   };
 
+  const handleStartNewEndpoint = () => {
+    setIsCreatingEndpoint(true);
+    setEditingEndpointId(null);
+    setEndpointName('');
+    setBaseUrl('');
+    setApiKey('');
+    setModel('');
+    setAvailableModels([]);
+    setModelSearch('');
+    setAiStatusMsg(null);
+    lastAutoFetchKeyRef.current = '';
+  };
+
+  const handleCancelNewEndpoint = () => {
+    setIsCreatingEndpoint(false);
+    const active = endpointState.activeEndpoint;
+    setEditingEndpointId(active?.id ?? null);
+    setEndpointName(active?.name ?? '');
+    setBaseUrl(active?.baseUrl ?? '');
+    setApiKey(active?.apiKey ?? '');
+    setModel(active?.model ?? '');
+    setAvailableModels(active?.availableModels ?? []);
+    setAiStatusMsg(null);
+  };
+
+  const handleSelectEndpoint = async (endpointId: string) => {
+    setIsCreatingEndpoint(false);
+    setEditingEndpointId(endpointId);
+    const nextConfig = switchActiveAiEndpoint(settings.aiConfig, endpointId);
+    const target = nextConfig.endpoints?.find((ep) => ep.id === endpointId);
+    if (target) {
+      setEndpointName(target.name);
+      setBaseUrl(target.baseUrl);
+      setApiKey(target.apiKey);
+      setModel(target.model);
+      setAvailableModels(target.availableModels ?? []);
+      setModelSearch('');
+    }
+    await db.settings.update('main', { aiConfig: nextConfig });
+    setAiStatusMsg({
+      type: 'ok',
+      text: `已切换到端口「${target?.name ?? ''}」`,
+    });
+  };
+
+  const handleDeleteEndpoint = async (endpointId: string, name: string) => {
+    if (!window.confirm(`确定删除 API 端口「${name}」吗？`)) return;
+    const nextConfig = deleteAiEndpoint(settings.aiConfig, endpointId);
+    await db.settings.update('main', { aiConfig: nextConfig });
+    setIsCreatingEndpoint(false);
+    setEditingEndpointId(nextConfig.activeEndpointId || null);
+    setAiStatusMsg({ type: 'ok', text: `已删除端口「${name}」` });
+  };
+
   const handleSaveAiConfig = async (e: React.FormEvent) => {
     e.preventDefault();
-    await db.settings.update('main', {
-      aiConfig: {
-        ...settings.aiConfig,
-        baseUrl: baseUrl.trim(),
-        apiKey: apiKey.trim(),
-        model: model.trim(),
-        temperature: settings.aiConfig.temperature,
-        includeProgressContext,
+    const trimmedUrl = baseUrl.trim();
+    const trimmedKey = apiKey.trim();
+    const trimmedModel = model.trim();
+    if (!trimmedUrl && !trimmedKey && !trimmedModel) {
+      setAiStatusMsg({ type: 'err', text: '请至少填写接口地址（Base URL）或 API Key' });
+      return;
+    }
+
+    const { nextConfig, savedId } = upsertAiEndpoint(
+      settings.aiConfig,
+      {
+        id: isCreatingEndpoint ? undefined : (editingEndpointId ?? undefined),
+        name: endpointName.trim() || deriveEndpointName(trimmedUrl, endpointState.endpoints.length + 1),
+        baseUrl: trimmedUrl,
+        apiKey: trimmedKey,
+        model: trimmedModel,
         availableModels,
       },
+      { activate: true, includeProgressContext },
+    );
+
+    await db.settings.update('main', { aiConfig: nextConfig });
+    setIsCreatingEndpoint(false);
+    setEditingEndpointId(savedId);
+    const saved = nextConfig.endpoints?.find((ep) => ep.id === savedId);
+    setAiStatusMsg({
+      type: 'ok',
+      text: `端口「${saved?.name ?? '接口'}」已保存并设为当前启用端口`,
     });
-    setAiStatusMsg({ type: 'ok', text: 'AI 接口配置已保存到本机' });
   };
 
   const handleFetchModels = async (silent = false) => {
@@ -230,20 +338,24 @@ export function SettingsPage({
       if (!model.trim() && models.length > 0) {
         setModel(models[0]);
       }
-      await db.settings.update('main', {
-        aiConfig: {
-          ...settings.aiConfig,
+      const { nextConfig, savedId } = upsertAiEndpoint(
+        settings.aiConfig,
+        {
+          id: isCreatingEndpoint ? undefined : (editingEndpointId ?? undefined),
+          name: endpointName.trim() || deriveEndpointName(trimmedUrl, endpointState.endpoints.length + 1),
           baseUrl: trimmedUrl,
           apiKey: trimmedKey,
           model: nextModel,
-          temperature: settings.aiConfig.temperature,
-          includeProgressContext,
           availableModels: models,
         },
-      });
+        { activate: true, includeProgressContext },
+      );
+      await db.settings.update('main', { aiConfig: nextConfig });
+      setIsCreatingEndpoint(false);
+      setEditingEndpointId(savedId);
       setAiStatusMsg({
         type: 'ok',
-        text: `已自动获取并缓存 ${models.length} 个模型（AI 讲解与助教页均可随时切换）`,
+        text: `已为当前端口自动获取并缓存 ${models.length} 个模型（讲解与助教页随时切换）`,
       });
     } catch (err) {
       if (!silent) {
@@ -281,16 +393,23 @@ export function SettingsPage({
   const handleTestAi = async () => {
     setTestingAi(true);
     setAiStatusMsg(null);
-    const draftConfig = {
-      baseUrl: baseUrl.trim(),
-      apiKey: apiKey.trim(),
-      model: model.trim(),
-      temperature: settings.aiConfig.temperature,
-      includeProgressContext,
-    };
+    const { nextConfig, savedId } = upsertAiEndpoint(
+      settings.aiConfig,
+      {
+        id: isCreatingEndpoint ? undefined : (editingEndpointId ?? undefined),
+        name: endpointName.trim() || deriveEndpointName(baseUrl, endpointState.endpoints.length + 1),
+        baseUrl: baseUrl.trim(),
+        apiKey: apiKey.trim(),
+        model: model.trim(),
+        availableModels,
+      },
+      { activate: true, includeProgressContext },
+    );
     try {
-      await db.settings.update('main', { aiConfig: draftConfig });
-      const reply = await testAiConnection(draftConfig);
+      await db.settings.update('main', { aiConfig: nextConfig });
+      setIsCreatingEndpoint(false);
+      setEditingEndpointId(savedId);
+      const reply = await testAiConnection(nextConfig);
       setAiStatusMsg({ type: 'ok', text: `连接测试通过：${reply}` });
     } catch (err) {
       setAiStatusMsg({
@@ -525,20 +644,125 @@ export function SettingsPage({
         </div>
       </section>
 
-      {/* AI API Configuration (Blank by default as requested) */}
+      {/* Multi-Endpoint AI API Configuration (Blank by default as requested) */}
       <section
         ref={aiSectionRef}
         className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-2xs"
       >
-        <div className="flex items-center gap-2">
-          <Bot className="h-4 w-4 text-[#0F4C81]" />
-          <h2 className="text-sm font-bold text-slate-800">AI 助教接口配置（OpenAI 兼容）</h2>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Bot className="h-4 w-4 text-[#0F4C81]" />
+            <h2 className="text-sm font-bold text-slate-800">AI 多端口接口配置</h2>
+          </div>
+          <button
+            type="button"
+            onClick={handleStartNewEndpoint}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#0F4C81]/10 px-2.5 py-1 text-[11px] font-semibold text-[#0F4C81] active:bg-[#0F4C81]/20"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            新增端口
+          </button>
         </div>
         <p className="mt-1 text-xs text-slate-500">
-          初始默认留空，你可以随时填入任意 OpenAI 兼容接口地址、API Key 和模型名称，凭证仅保存在本机。
+          支持同时保存多个 OpenAI 兼容 API 端口（独立保存 Key 与模型列表），在设置页及 AI 讲解/助教顶部均可一键自由切换。
         </p>
 
+        {/* Saved Endpoints Switcher List */}
+        {endpointState.endpoints.length > 0 && (
+          <div className="mt-3 space-y-1.5">
+            <div className="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+              <span>已保存端口（{endpointState.endpoints.length} 个，点击切换）</span>
+            </div>
+            <div className="space-y-1.5">
+              {endpointState.endpoints.map((ep) => {
+                const isActive =
+                  !isCreatingEndpoint && ep.id === endpointState.activeEndpointId;
+                return (
+                  <div
+                    key={ep.id}
+                    className={`flex items-center justify-between gap-2 rounded-2xl border px-3 py-2 transition ${
+                      isActive
+                        ? 'border-[#0F4C81] bg-sky-50/75 shadow-2xs'
+                        : 'border-slate-200/80 bg-slate-50/60 hover:bg-slate-50'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => void handleSelectEndpoint(ep.id)}
+                      className="min-w-0 flex-1 text-left"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <PlugZap
+                          className={`h-3.5 w-3.5 shrink-0 ${
+                            isActive ? 'text-[#0F4C81]' : 'text-slate-400'
+                          }`}
+                        />
+                        <span
+                          className={`truncate text-xs font-bold ${
+                            isActive ? 'text-[#0F4C81]' : 'text-slate-800'
+                          }`}
+                        >
+                          {ep.name}
+                        </span>
+                        {isActive && (
+                          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#0F4C81] px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                            <Check className="h-2.5 w-2.5" />
+                            使用中
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 truncate text-[10px] text-slate-500">
+                        {ep.baseUrl || '未填地址'}
+                        {ep.model ? ` · ${ep.model}` : ''}
+                        {ep.availableModels && ep.availableModels.length > 0
+                          ? `（${ep.availableModels.length} 模型）`
+                          : ''}
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteEndpoint(ep.id, ep.name)}
+                      className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-500"
+                      aria-label={`删除端口 ${ep.name}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {isCreatingEndpoint && (
+          <div className="mt-3 flex items-center justify-between rounded-2xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-[#0F4C81]">
+            <span className="font-semibold">正在新增 API 端口（保存后立即启用）</span>
+            {endpointState.endpoints.length > 0 && (
+              <button
+                type="button"
+                onClick={handleCancelNewEndpoint}
+                className="text-[11px] font-semibold underline"
+              >
+                取消
+              </button>
+            )}
+          </div>
+        )}
+
         <form onSubmit={handleSaveAiConfig} className="mt-3 space-y-2.5">
+          <div>
+            <label className="mb-1 block text-[11px] font-semibold text-slate-600">
+              端口名称（备注，选填）
+            </label>
+            <input
+              type="text"
+              value={endpointName}
+              onChange={(e) => setEndpointName(e.target.value)}
+              placeholder="例如：飞鱼中转 / DeepSeek 官方 / 备用端口（留空自动按域名命名）"
+              className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs outline-none focus:border-[#0F4C81]"
+            />
+          </div>
+
           <div>
             <label className="mb-1 block text-[11px] font-semibold text-slate-600">
               接口地址（Base URL）
@@ -673,7 +897,7 @@ export function SettingsPage({
               className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0F4C81] py-2 text-xs font-semibold text-white"
             >
               <Save className="h-3.5 w-3.5" />
-              保存接口配置
+              {isCreatingEndpoint ? '保存并启用新端口' : '保存当前端口'}
             </button>
             <button
               type="button"

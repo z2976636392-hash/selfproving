@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  ArrowDown,
   BookmarkPlus,
   Camera,
   Copy,
@@ -98,10 +99,13 @@ export function AiExplainPage({
   const [previewImage, setPreviewImage] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
+  const scrollAreaRef = useRef<HTMLDivElement | null>(null);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
+  const stickToBottomRef = useRef(true);
 
   const aiConfigError = validateAiConfig(settings.aiConfig);
   const currentSubject = enabledSubjects.find((s) => s.id === subjectId);
@@ -134,8 +138,24 @@ export function AiExplainPage({
   }, [enabledSubjects, subjectId]);
 
   useEffect(() => {
+    if (stickToBottomRef.current) {
+      bottomRef.current?.scrollIntoView({ behavior: isStreaming ? 'auto' : 'smooth' });
+    }
+  }, [currentMessages.length, streamingContent, isStreaming]);
+
+  const handleChatScroll = () => {
+    const el = scrollAreaRef.current;
+    if (!el) return;
+    const distanceToBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    stickToBottomRef.current = distanceToBottom < 96;
+    setShowScrollBottom(distanceToBottom > 180);
+  };
+
+  const scrollToBottom = () => {
+    stickToBottomRef.current = true;
+    setShowScrollBottom(false);
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [currentMessages.length, streamingContent]);
+  };
 
   const showToast = (msg: string) => {
     setToastMsg(msg);
@@ -281,6 +301,8 @@ export function AiExplainPage({
 
     setInputText('');
     setPendingAttachments([]);
+    stickToBottomRef.current = true;
+    setShowScrollBottom(false);
     setIsStreaming(true);
     setStreamingContent('');
     setStreamingReasoning('');
@@ -406,18 +428,20 @@ export function AiExplainPage({
     }
   };
 
+  const hasConversation = currentMessages.length > 0 || isStreaming;
+
   return (
-    <div className="flex min-h-[calc(100dvh-7.5rem)] flex-col pb-20">
-      {/* Header */}
-      <header className="space-y-2.5 pb-3">
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* Persistent Pinned Header */}
+      <header className="relative z-30 shrink-0 space-y-2 border-b border-slate-200/75 bg-[#F5F7FA] pb-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0F4C81] to-[#1D74A8] text-white shadow-xs">
-              <ScanText className="h-4 w-4" />
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0F4C81] to-[#1D74A8] text-white shadow-xs">
+              <ScanText className="h-3.5 w-3.5" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-sm font-bold text-slate-900">AI 讲解</h1>
-              <p className="truncate text-[11px] text-slate-500">
+              <h1 className="text-sm font-bold leading-tight text-slate-900">AI 讲解</h1>
+              <p className="truncate text-[10px] text-slate-500">
                 拍题 · 传文件 · 追问
               </p>
             </div>
@@ -426,7 +450,7 @@ export function AiExplainPage({
             <button
               type="button"
               onClick={() => setShowHistory((v) => !v)}
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-600"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-600"
             >
               <History className="h-3.5 w-3.5" />
               记录
@@ -437,8 +461,9 @@ export function AiExplainPage({
                 setActiveSessionId(null);
                 setPendingAttachments([]);
                 setErrorMsg(null);
+                setShowScrollBottom(false);
               }}
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-[#0F4C81]/10 px-2.5 py-1.5 text-xs font-semibold text-[#0F4C81]"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-[#0F4C81]/10 px-2.5 py-1 text-xs font-semibold text-[#0F4C81]"
             >
               <MessageSquarePlus className="h-3.5 w-3.5" />
               新讲一题
@@ -446,7 +471,7 @@ export function AiExplainPage({
           </div>
         </div>
 
-        {/* Subject & Mode Selector */}
+        {/* Subject & Mode Selector (always accessible) */}
         <div className="space-y-1.5">
           <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
             {enabledSubjects.map((s) => {
@@ -477,14 +502,18 @@ export function AiExplainPage({
                   key={m.id}
                   type="button"
                   onClick={() => setExplainMode(m.id)}
-                  className={`rounded-xl border px-2 py-1.5 text-center transition ${
+                  className={`rounded-xl border px-2 text-center transition ${
+                    hasConversation ? 'py-1' : 'py-1.5'
+                  } ${
                     active
                       ? 'border-[#0F4C81] bg-[#0F4C81]/8 text-[#0F4C81]'
                       : 'border-slate-200/80 bg-white text-slate-600'
                   }`}
                 >
-                  <div className="text-xs font-bold">{m.label}</div>
-                  <div className="text-[10px] opacity-75">{m.desc}</div>
+                  <div className="text-[11px] font-bold">{m.label}</div>
+                  {!hasConversation && (
+                    <div className="text-[10px] opacity-75">{m.desc}</div>
+                  )}
                 </button>
               );
             })}
@@ -501,7 +530,7 @@ export function AiExplainPage({
           <button
             type="button"
             onClick={onOpenAiSettings}
-            className="flex w-full items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-left"
+            className="flex w-full items-center justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-left"
           >
             <div className="flex items-start gap-2">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
@@ -515,56 +544,62 @@ export function AiExplainPage({
             <Settings className="h-4 w-4 shrink-0 text-amber-700" />
           </button>
         )}
+
+        {/* Floating History Drawer */}
+        {showHistory && (
+          <div className="absolute inset-x-0 top-full z-40 mt-1.5 space-y-1.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-lg">
+            <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+              <span>AI 讲解历史（{explainSessions.length}）</span>
+              <button type="button" onClick={() => setShowHistory(false)}>
+                <X className="h-4 w-4 text-slate-400" />
+              </button>
+            </div>
+            {explainSessions.length === 0 ? (
+              <div className="py-3 text-center text-xs text-slate-400">暂无讲解记录</div>
+            ) : (
+              <div className="max-h-52 space-y-1 overflow-y-auto">
+                {explainSessions.map((sess) => (
+                  <div
+                    key={sess.id}
+                    className={`flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs ${
+                      sess.id === activeSessionId
+                        ? 'bg-sky-50 font-semibold text-[#0F4C81]'
+                        : 'text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveSessionId(sess.id);
+                        setShowHistory(false);
+                        stickToBottomRef.current = true;
+                      }}
+                      className="min-w-0 flex-1 truncate text-left"
+                    >
+                      {sess.title}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteSession(sess.id)}
+                      className="p-1 text-slate-300 hover:text-rose-500"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </header>
 
-      {/* History Drawer */}
-      {showHistory && (
-        <div className="mb-3 space-y-1.5 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-          <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-            <span>AI 讲解历史（{explainSessions.length}）</span>
-            <button type="button" onClick={() => setShowHistory(false)}>
-              <X className="h-4 w-4 text-slate-400" />
-            </button>
-          </div>
-          {explainSessions.length === 0 ? (
-            <div className="py-3 text-center text-xs text-slate-400">暂无讲解记录</div>
-          ) : (
-            <div className="max-h-44 space-y-1 overflow-y-auto">
-              {explainSessions.map((sess) => (
-                <div
-                  key={sess.id}
-                  className={`flex items-center justify-between rounded-xl px-2.5 py-1.5 text-xs ${
-                    sess.id === activeSessionId
-                      ? 'bg-sky-50 font-semibold text-[#0F4C81]'
-                      : 'text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveSessionId(sess.id);
-                      setShowHistory(false);
-                    }}
-                    className="min-w-0 flex-1 truncate text-left"
-                  >
-                    {sess.title}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteSession(sess.id)}
-                    className="p-1 text-slate-300 hover:text-rose-500"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Main Workspace / Conversation */}
-      <div className="flex-1 space-y-3">
+      {/* Scrollable Conversation Area */}
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={scrollAreaRef}
+          onScroll={handleChatScroll}
+          className="h-full space-y-3 overflow-y-auto overscroll-contain py-3"
+        >
         {currentMessages.length === 0 && !isStreaming ? (
           <div className="space-y-3">
             {/* Big Three Action Cards: Camera / Gallery / Upload File */}
@@ -634,7 +669,7 @@ export function AiExplainPage({
                 className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
               >
                 <div
-                  className={`max-w-[92%] rounded-3xl px-3.5 py-2.5 ${
+                  className={`min-w-0 max-w-[92%] overflow-x-hidden rounded-3xl px-3.5 py-2.5 ${
                     msg.role === 'user'
                       ? 'rounded-br-md bg-[#0F4C81] text-white'
                       : 'rounded-bl-md border border-slate-200/80 bg-white text-slate-800 shadow-2xs'
@@ -747,7 +782,7 @@ export function AiExplainPage({
 
             {isStreaming && (
               <div className="flex justify-start">
-                <div className="max-w-[92%] rounded-3xl rounded-bl-md border border-sky-200 bg-white px-3.5 py-2.5 text-slate-800 shadow-2xs">
+                <div className="min-w-0 max-w-[92%] overflow-x-hidden rounded-3xl rounded-bl-md border border-sky-200 bg-white px-3.5 py-2.5 text-slate-800 shadow-2xs">
                   {streamingReasoning && (
                     <div className="mb-2 rounded-xl bg-indigo-50/70 px-2.5 py-1.5 text-[11px] text-indigo-800">
                       <div className="font-semibold">深度思考中...</div>
@@ -781,6 +816,19 @@ export function AiExplainPage({
           </div>
         )}
         <div ref={bottomRef} />
+        </div>
+
+        {showScrollBottom && hasConversation && (
+          <button
+            type="button"
+            onClick={scrollToBottom}
+            aria-label="回到底部"
+            className="absolute bottom-3 right-1 z-20 inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white/95 px-2.5 py-1.5 text-[11px] font-semibold text-[#0F4C81] shadow-md backdrop-blur-xs active:scale-95"
+          >
+            <ArrowDown className="h-3.5 w-3.5" />
+            回到底部
+          </button>
+        )}
       </div>
 
       {/* Hidden Native/Web File Inputs */}
@@ -818,8 +866,9 @@ export function AiExplainPage({
         className="hidden"
       />
 
-      {/* Sticky Bottom Composer */}
-      <div className="sticky bottom-16 mt-3 rounded-3xl border border-slate-200/90 bg-white p-2.5 shadow-md">
+      {/* Pinned Bottom Composer */}
+      <div className="shrink-0 pt-2 pb-1">
+        <div className="rounded-3xl border border-slate-200/90 bg-white p-2.5 shadow-md">
         {/* Pending Attachments Preview Strip */}
         {(pendingAttachments.length > 0 || isParsingFile) && (
           <div className="no-scrollbar mb-2 flex items-center gap-2 overflow-x-auto pb-1">
@@ -946,6 +995,7 @@ export function AiExplainPage({
               </button>
             )}
           </div>
+        </div>
         </div>
       </div>
 
