@@ -109,7 +109,7 @@ export function AiModelControls({
 
   return (
     <div className="relative">
-      {/* Compact Triple Selector Row: Endpoint + Model + Reasoning Effort */}
+      {/* Minimalist Triple Selector Row: Endpoint + Model + Reasoning Effort */}
       <div className="flex items-center gap-1.5">
         <button
           type="button"
@@ -117,20 +117,18 @@ export function AiModelControls({
             setOpenPanel((p) => (p === 'endpoint' ? 'none' : 'endpoint'))
           }
           title={activeEndpoint ? `当前端口：${activeEndpoint.name}` : '切换 API 端口'}
-          className={`inline-flex max-w-[34%] shrink-0 items-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition ${
+          className={`inline-flex max-w-[32%] shrink-0 items-center gap-1 rounded-xl border px-2 py-1.5 text-[11px] font-medium transition ${
             openPanel === 'endpoint'
-              ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
-              : endpoints.length > 1
-                ? 'border-emerald-200 bg-emerald-50/60 text-emerald-800'
-                : 'border-slate-200/90 bg-white text-slate-600'
+              ? 'border-[#0F4C81]/40 bg-white text-[#0F4C81] shadow-2xs'
+              : 'border-black/[0.07] bg-white text-zinc-700'
           }`}
         >
-          <PlugZap className="h-3.5 w-3.5 shrink-0" />
+          <PlugZap className="h-3 w-3 shrink-0 text-[#0F4C81]" />
           <span className="truncate">
             {activeEndpoint?.name || '端口'}
           </span>
           <ChevronDown
-            className={`h-3 w-3 shrink-0 opacity-70 transition ${
+            className={`h-3 w-3 shrink-0 text-zinc-400 transition ${
               openPanel === 'endpoint' ? 'rotate-180' : ''
             }`}
           />
@@ -143,18 +141,18 @@ export function AiModelControls({
           }
           className={`flex min-w-0 flex-1 items-center justify-between gap-1 rounded-xl border px-2.5 py-1.5 text-left text-[11px] transition ${
             openPanel === 'model'
-              ? 'border-[#0F4C81] bg-sky-50 text-[#0F4C81]'
-              : 'border-slate-200/90 bg-white text-slate-700'
+              ? 'border-[#0F4C81]/40 bg-white text-[#0F4C81] shadow-2xs'
+              : 'border-black/[0.07] bg-white text-zinc-700'
           }`}
         >
           <span className="flex min-w-0 items-center gap-1">
-            <Cpu className="h-3.5 w-3.5 shrink-0 text-[#0F4C81]" />
-            <span className="truncate font-semibold">
+            <Cpu className="h-3 w-3 shrink-0 text-zinc-400" />
+            <span className="truncate font-medium">
               {aiConfig.model.trim() || '未选模型'}
             </span>
           </span>
           <ChevronDown
-            className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition ${
+            className={`h-3 w-3 shrink-0 text-zinc-400 transition ${
               openPanel === 'model' ? 'rotate-180' : ''
             }`}
           />
@@ -165,16 +163,16 @@ export function AiModelControls({
           onClick={() =>
             setOpenPanel((p) => (p === 'effort' ? 'none' : 'effort'))
           }
-          className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border px-2 py-1.5 text-[11px] font-semibold transition ${
+          className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border px-2 py-1.5 text-[11px] font-medium transition ${
             openPanel === 'effort' || currentEffort !== 'auto'
-              ? 'border-indigo-300 bg-indigo-50 text-indigo-700'
-              : 'border-slate-200/90 bg-white text-slate-600'
+              ? 'border-[#0F4C81]/35 bg-[#0F4C81]/6 text-[#0F4C81]'
+              : 'border-black/[0.07] bg-white text-zinc-600'
           }`}
         >
-          <Brain className="h-3.5 w-3.5 shrink-0" />
+          <Brain className="h-3 w-3 shrink-0" />
           {currentEffortMeta.shortLabel}
           <ChevronDown
-            className={`h-3 w-3 shrink-0 opacity-70 transition ${
+            className={`h-3 w-3 shrink-0 opacity-60 transition ${
               openPanel === 'effort' ? 'rotate-180' : ''
             }`}
           />

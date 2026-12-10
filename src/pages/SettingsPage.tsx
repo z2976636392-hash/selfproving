@@ -641,9 +641,9 @@ export function SettingsPage({
   return (
     <div className="space-y-4 pb-24">
       <header className="pt-1">
-        <h1 className="text-lg font-bold text-slate-900">我的与数据管理</h1>
-        <p className="text-xs text-slate-500">
-          所有学习记录与 API Key 均仅保存在本机，支持 JSON 随时备份换机
+        <h1 className="text-lg font-bold tracking-tight text-zinc-900">我的与设置</h1>
+        <p className="text-[11px] text-zinc-400">
+          所有学习记录与 API 密钥仅存于本机，支持 JSON 随时备份
         </p>
       </header>
 
@@ -655,7 +655,7 @@ export function SettingsPage({
       )}
 
       {/* 7-Day Study Statistics */}
-      <section className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-2xs">
+      <section className="apple-card rounded-2xl p-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <BarChart3 className="h-4 w-4 text-[#0F4C81]" />
@@ -715,7 +715,7 @@ export function SettingsPage({
       {/* Multi-Endpoint AI API Configuration (Blank by default as requested) */}
       <section
         ref={aiSectionRef}
-        className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-2xs"
+        className="apple-card rounded-2xl p-4"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -981,7 +981,7 @@ export function SettingsPage({
       </section>
 
       {/* Exam Goal Settings */}
-      <section className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-2xs">
+      <section className="apple-card rounded-2xl p-4">
         <h2 className="text-sm font-bold text-slate-800">考研目标与倒计时设置</h2>
         <form onSubmit={handleSaveGoal} className="mt-3 space-y-2.5">
           <div className="grid grid-cols-2 gap-2">
@@ -1046,7 +1046,7 @@ export function SettingsPage({
       </section>
 
       {/* Subject Management */}
-      <section className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-2xs">
+      <section className="apple-card rounded-2xl p-4">
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-sm font-bold text-slate-800">科目管理（自由增删与显隐）</h2>
@@ -1173,7 +1173,7 @@ export function SettingsPage({
       </section>
 
       {/* Cloud OTA Live Update Section */}
-      <section className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-2xs">
+      <section className="apple-card rounded-2xl p-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CloudDownload className="h-4 w-4 text-[#0F4C81]" />
@@ -1286,7 +1286,7 @@ export function SettingsPage({
       </section>
 
       {/* Local Data Backup & Restore */}
-      <section className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-2xs">
+      <section className="apple-card rounded-2xl p-4">
         <div className="flex items-center gap-2">
           <Database className="h-4 w-4 text-[#0F4C81]" />
           <h2 className="text-sm font-bold text-slate-800">纯本地数据备份与恢复</h2>

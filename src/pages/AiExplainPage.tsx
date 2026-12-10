@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AlertCircle,
   ArrowDown,
@@ -13,7 +13,6 @@ import {
   MessageSquarePlus,
   Paperclip,
   RotateCcw,
-  ScanText,
   Send,
   Settings,
   Square,
@@ -72,12 +71,13 @@ interface AiExplainPageProps {
   pendingDraft?: ExplainDraftPayload | null;
   onConsumeDraft?: () => void;
   onOpenAiSettings: () => void;
+  modeSwitcher?: ReactNode;
 }
 
 const EXPLAIN_MODES: Array<{ id: ExplainMode; label: string; desc: string }> = [
-  { id: 'step-by-step', label: '分步详讲', desc: '考点→步骤→防错' },
-  { id: 'hint', label: '启发提示', desc: '先给思路不泄答案' },
-  { id: 'practice', label: '举一反三', desc: '讲透附 1 道变式题' },
+  { id: 'step-by-step', label: '分步详讲', desc: '考点→步骤' },
+  { id: 'hint', label: '启发提示', desc: '只给思路' },
+  { id: 'practice', label: '举一反三', desc: '附变式题' },
 ];
 
 export function AiExplainPage({
@@ -91,6 +91,7 @@ export function AiExplainPage({
   pendingDraft,
   onConsumeDraft,
   onOpenAiSettings,
+  modeSwitcher,
 }: AiExplainPageProps) {
   const enabledSubjects = useMemo(
     () => subjects.filter((s) => s.enabled).sort((a, b) => a.order - b.order),
@@ -615,26 +616,20 @@ export function AiExplainPage({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* Persistent Pinned Header */}
-      <header className="relative z-30 shrink-0 space-y-2 border-b border-slate-200/75 bg-[#F5F7FA] pb-2.5">
+      {/* Minimalist Persistent Header */}
+      <header className="relative z-30 shrink-0 space-y-2 border-b border-black/[0.06] bg-[#F6F6F3] pb-2.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#0F4C81] to-[#1D74A8] text-white shadow-xs">
-              <ScanText className="h-3.5 w-3.5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-sm font-bold leading-tight text-slate-900">AI 讲解</h1>
-              <p className="truncate text-[10px] text-slate-500">
-                拍题 · 传文件 · 追问
-              </p>
-            </div>
+          <div className="min-w-0">
+            {modeSwitcher ?? (
+              <h1 className="text-sm font-bold text-zinc-900">拍题讲解</h1>
+            )}
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
             {currentMessages.length > 0 && (
               <button
                 type="button"
                 onClick={() => void handleExportSessionNote()}
-                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-black/[0.07] bg-white px-2 py-1 text-[11px] font-medium text-zinc-600"
                 title="导出整段对话为 Markdown 笔记"
               >
                 <FileDown className="h-3.5 w-3.5" />
@@ -644,7 +639,7 @@ export function AiExplainPage({
             <button
               type="button"
               onClick={() => setShowHistory((v) => !v)}
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-600"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl border border-black/[0.07] bg-white px-2 py-1 text-[11px] font-medium text-zinc-600"
             >
               <History className="h-3.5 w-3.5" />
               记录
@@ -657,67 +652,58 @@ export function AiExplainPage({
                 setErrorMsg(null);
                 setShowScrollBottom(false);
               }}
-              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-[#0F4C81]/10 px-2.5 py-1 text-xs font-semibold text-[#0F4C81]"
+              className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-xl bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-white"
             >
               <MessageSquarePlus className="h-3.5 w-3.5" />
-              新讲一题
+              新题
             </button>
           </div>
         </div>
 
-        {/* Subject & Mode Selector (always accessible) */}
-        <div className="space-y-1.5">
-          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
-            {enabledSubjects.map((s) => {
-              const active = s.id === subjectId;
-              return (
-                <button
-                  key={s.id}
-                  type="button"
-                  onClick={() => setSubjectId(s.id)}
-                  className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition ${
-                    active
-                      ? 'text-white shadow-xs'
-                      : 'bg-white text-slate-600 ring-1 ring-slate-200'
-                  }`}
-                  style={active ? { backgroundColor: s.color } : undefined}
-                >
-                  {s.shortName}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="grid grid-cols-3 gap-1.5">
-            {EXPLAIN_MODES.map((m) => {
-              const active = m.id === explainMode;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setExplainMode(m.id)}
-                  className={`rounded-xl border px-2 text-center transition ${
-                    hasConversation ? 'py-1' : 'py-1.5'
-                  } ${
-                    active
-                      ? 'border-[#0F4C81] bg-[#0F4C81]/8 text-[#0F4C81]'
-                      : 'border-slate-200/80 bg-white text-slate-600'
-                  }`}
-                >
-                  <div className="text-[11px] font-bold">{m.label}</div>
-                  {!hasConversation && (
-                    <div className="text-[10px] opacity-75">{m.desc}</div>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-
-          <AiModelControls
-            aiConfig={settings.aiConfig}
-            onOpenAiSettings={onOpenAiSettings}
-          />
+        {/* Single-Row Combined Subject + Explain Mode Bar */}
+        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+          {enabledSubjects.map((s) => {
+            const active = s.id === subjectId;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => setSubjectId(s.id)}
+                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                  active
+                    ? 'bg-zinc-900 text-white'
+                    : 'bg-white text-zinc-600 ring-1 ring-black/[0.07]'
+                }`}
+              >
+                {s.shortName}
+              </button>
+            );
+          })}
+          <span className="mx-0.5 h-3.5 w-px shrink-0 bg-zinc-300" />
+          {EXPLAIN_MODES.map((m) => {
+            const active = m.id === explainMode;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setExplainMode(m.id)}
+                title={m.desc}
+                className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
+                  active
+                    ? 'bg-[#0F4C81] text-white'
+                    : 'bg-white text-zinc-600 ring-1 ring-black/[0.07]'
+                }`}
+              >
+                {m.label}
+              </button>
+            );
+          })}
         </div>
+
+        <AiModelControls
+          aiConfig={settings.aiConfig}
+          onOpenAiSettings={onOpenAiSettings}
+        />
 
         {/* Unconfigured API Banner */}
         {aiConfigError && (

@@ -2,7 +2,7 @@
 
 > 本文档保存在项目根目录 `d:\1\PROJECT_MEMORY.md`，新开对话时先阅读此文件即可 100% 恢复全部背景、偏好、最新进度与已踩坑记录，不会失忆。
 >
-> **最后更新**：2026-12-10 18:19
+> **最后更新**：2026-12-10 18:29
 
 ## 1. 用户与产品核心设定
 - **应用名称**：`selfproving`（包名 `com.xjtu.kaoyan.mech`）
@@ -21,20 +21,22 @@
   - `build-apk`：自动执行 `npx cap add android && npx cap sync android && ./gradlew assembleDebug` 产出 `selfproving-debug.apk`（若偶发 Maven Central `429 Too Many Requests` 限流不影响 `publish-ota`，重跑即可）。
 - **更新方式**：手机已安装带 `@capgo/capacitor-updater` 的底座 APK（`v1.0.8`），并已通过 `publish-ota` 推送最新公式修复热更新包。以后改动前端代码只需上传修改的 `src/`（如改了依赖需同步上传 `package.json` + `package-lock.json`）到 GitHub，手机内点击「立即热更」即可免重装 APK 升级。
 
-## 3. 六大底部栏目与核心功能
-1. **今日**（`src/pages/DashboardPage.tsx`）：考研倒计时、**基于系统时间戳的防锁屏/切后台番茄计时器**（`src/utils/pomodoroStorage.ts`，完成震动与提示音）、**12 周专注热力图与连续打卡统计**、今日任务清单（支持昨日未完成一键顺延、明日顺延与常用学习模板导入）、到期复习提醒。
-2. **考纲**（`src/pages/SubjectsPage.tsx`）：
+## 3. 五大底部栏目与核心功能（苹果极简杂志风全局布局）
+> 2026-12-10 全局 UI 重构：采用暖石背景 `#F6F6F3` + 极细边框纯白卡片（`.apple-card`）+ 克制黑白/`#0F4C81` 单色视觉系统；底栏由 6 个精简为 **5 个主入口**（`今日 / 考纲 / AI / 复习 / 我的`，`src/components/BottomNav.tsx`），去掉冗余顶栏嵌套。
+
+1. **今日**（`src/pages/DashboardPage.tsx`）：杂志风倒计时报头、极简专注条、外刊/红宝书首页直达胶囊、基于系统时间戳的防锁屏/切后台番茄计时器（`src/utils/pomodoroStorage.ts`）、今日任务清单（含模板导入与跨天顺延）、12 周专注热力图与连续打卡统计。
+2. **考纲**（`src/pages/SubjectsPage.tsx`）：两行紧凑顶栏切换学科与子栏目，大幅压缩无效高度：
    - **数二**（`src/components/Math2Studio.tsx`）：公式结论（45 张，来源 `d:\purge\kaoyan\考研数学二_公式概念速查大全.md` → `src/data/math2Handbook.json`）、套路方法（内置 10 套 + 自定义）、模考真题（180 分钟计时 + 分数走势 SVG + 失分模块排行）、考纲章节。
    - **英二**（`src/components/VocabTrainer.tsx` + `src/components/JournalReader.tsx`）：
      - 2027 考研英语红宝书全量 **6,551 词 / 59 单元** 懒加载离线库（`src/data/hongbaoshu.json`），支持闪卡速刷、四选一测验、全书搜索与生词本。
      - **外刊精读 25 篇**（来源 `d:\purge\考研英语二_外刊精读25篇_含重点词汇与长难句解析.md` → 懒加载分包 `src/data/englishJournals.json`）：含 25 篇原文、583 条词汇搭配、100 个长难句拆解、12 组写作高分句型与 12 个抽象名词；点开篇目进入**独立全屏沉浸阅读界面**（正文/词汇/难句/笔记内嵌切换 + 暖白护眼纸张 + 裸读/标注模式），**点按任意单词底部立即浮出查词弹窗**联动红宝书与本篇词表一键入抽背本，首页亦提供「外刊精读 (25)」直达入口。
    - **机械**（`src/components/MechStudio.tsx`）：机械原理 **26 卡** + 机械设计 **39 卡**（共 65 张知识点记忆卡，来源 `d:\runse\机械原理-知识点与公式记忆卡.md` & `d:\runse\机械设计-知识点与公式记忆卡.md` → `src/data/mechCards.json`）、考纲章节。
    - **政治**及自定义科目：章节知识树与掌握度打卡。
-3. **复习**（`src/pages/ReviewPage.tsx`）：错题本（拍照/选图压缩存本地、**按错因筛选**、一键导出 Markdown 错题清单、支持点**「讲解变式」**直接带题图跳入 AI 讲解举一反三，或点「AI 助教」）+ **按需入队抽背本**（`src/utils/reviewQueue.ts`）。
-   - **重要设计约定**：抽背本初始保持 0 条（不预填未学卡片制造 `99+` 焦虑）；只有用户在数二/机械/红宝书刷卡时标为「没记住 / 模糊 / 收藏」、在 AI 聊天点「存为卡片」或手动新建卡片时才进入抽背本按艾宾浩斯曲线提醒。
-4. **AI讲解**（`src/pages/AiExplainPage.tsx`）：独立拍题/传文件/打字多轮讲解栏目；采用全屏独立滚动布局（顶栏板块/模式/端口/模型/思考常驻、下拉浮层不挤占消息、长对话支持「回到底部」悬浮按钮）；支持拍照、相册选图、本地离线解析 PDF/Word/TXT/MD/代码、**整段/单条 Markdown 笔记导出**（`src/utils/noteExport.ts`）、**单条重答**、存入错题本并即时微调错因标签，并接收来自错题本的「讲解变式」直跳。
-5. **AI助教**（`src/pages/AiTutorPage.tsx`）：数二/英二/机械/规划四角色导师（系统提示词均定义在 `src/utils/aiClient.ts`），同样采用顶栏常驻 + 独立消息滚动布局，顶部集成端口/模型/四档思考强度浮层切换（`src/components/AiModelControls.tsx`），支持**整段/单条 Markdown 笔记导出**、**单条重答**、折叠展示 `reasoning_content`，支持勾选附带本地实时备考进度摘要；底层 `parseSseChunk` 与流式解析兼容 `content` 数组分片、`message` 回退与尾行刷新。
-6. **我的**（`src/pages/SettingsPage.tsx`）：近 7 天专注统计、**AI 多端口接口配置**（`src/utils/aiEndpoints.ts`，支持同时保存多个 OpenAI 兼容端口、独立缓存各端口 Key 与模型列表、旧单端口无损迁移、一键自由切换与增删）、云端热更新（OTA）控制面板、考研目标与科目管理、全量 JSON 备份恢复、**图片体积监控与瘦身工具**（`src/utils/storageCleaner.ts`，统计错题图/对话图/文字占用，支持批量无损瘦身大图与清理 30 天前对话图且保留文字与错题）。
+3. **AI**（`src/pages/AiWorkspacePage.tsx` 统一整合 `AiExplainPage.tsx` 与 `AiTutorPage.tsx`）：
+   - 顶栏集成 **`[拍题讲解 | 学科助教]`** 双模切换，保留常驻顶栏、浮层下拉与「回到底部」悬浮按钮，顶部集成端口/模型/思考强度切换（`src/components/AiModelControls.tsx`）、整段/单条 Markdown 笔记导出、单条重答、多模态拍题/文档本地解析、错因微调与本地进度摘要联动。
+4. **复习**（`src/pages/ReviewPage.tsx`）：错题本（拍照/选图压缩存本地、错因筛选、导出 `.md`、点**「讲解变式」**直接带图跳入 AI 讲解举一反三，或点「AI 助教」）+ **按需入队抽背本**（`src/utils/reviewQueue.ts`）。
+   - **重要设计约定**：抽背本初始保持 0 条（不预填未学卡片制造 `99+` 焦虑）；只有用户在数二/机械/红宝书/外刊标为「没记住 / 模糊 / 收藏」、在 AI 聊天点「存为卡片」或手动新建卡片时才进入抽背本按艾宾浩斯曲线提醒。
+5. **我的**（`src/pages/SettingsPage.tsx`）：近 7 天专注统计、**AI 多端口接口配置**（`src/utils/aiEndpoints.ts`）、云端热更新（OTA）控制面板、考研目标与科目管理、全量 JSON 备份恢复、**图片体积监控与瘦身工具**（`src/utils/storageCleaner.ts`）。
 
 ## 4. 已解决的关键技术坑（切勿回退）
 - **KaTeX 版本必须锁定 `^0.16.47`**（`package.json`）：`rehype-katex@7.0.1` 依赖 `katex@^0.16.0`（输出 `.base` / `.strut`）；若升到 `katex@0.19.x` 会把 CSS 类名改为 `.katex-base` / `.katex-strut`，导致全应用公式样式错配失效。目前已统一去重为单一 `katex@0.16.47`。

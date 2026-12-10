@@ -7,8 +7,7 @@ import { BottomNav, type TabKey } from './components/BottomNav';
 import { DashboardPage } from './pages/DashboardPage';
 import { SubjectsPage } from './pages/SubjectsPage';
 import { ReviewPage } from './pages/ReviewPage';
-import { AiExplainPage } from './pages/AiExplainPage';
-import { AiTutorPage } from './pages/AiTutorPage';
+import { AiWorkspacePage, type AiWorkspaceMode } from './pages/AiWorkspacePage';
 import { SettingsPage } from './pages/SettingsPage';
 import type { AiDraftPayload, ExplainDraftPayload } from './types/models';
 import { initNativeStatusBar, isNativePlatform } from './utils/nativeBridge';
@@ -24,6 +23,7 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const [initError, setInitError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
+  const [aiMode, setAiMode] = useState<AiWorkspaceMode>('explain');
   const [pendingAiDraft, setPendingAiDraft] = useState<AiDraftPayload | null>(null);
   const [pendingExplainDraft, setPendingExplainDraft] = useState<ExplainDraftPayload | null>(null);
   const [pendingSubjectRoute, setPendingSubjectRoute] = useState<{
@@ -105,12 +105,14 @@ export default function App() {
 
   const handleAskAi = (draft: AiDraftPayload) => {
     setPendingAiDraft(draft);
+    setAiMode('tutor');
     setActiveTab('ai');
   };
 
   const handleJumpToExplain = (draft: ExplainDraftPayload) => {
     setPendingExplainDraft(draft);
-    setActiveTab('explain');
+    setAiMode('explain');
+    setActiveTab('ai');
   };
 
   if (initError) {
@@ -133,12 +135,12 @@ export default function App() {
     );
   }
 
-  const isChatTab = activeTab === 'explain' || activeTab === 'ai';
+  const isChatTab = activeTab === 'ai';
 
   return (
-    <div className={isChatTab ? 'h-[100dvh] overflow-hidden bg-slate-200/60' : 'min-h-[100dvh] bg-slate-200/60'}>
+    <div className={isChatTab ? 'h-[100dvh] overflow-hidden bg-zinc-200/60' : 'min-h-[100dvh] bg-zinc-200/60'}>
       <div
-        className={`mx-auto w-full max-w-md bg-[#F5F7FA] shadow-xl safe-top ${
+        className={`mx-auto w-full max-w-md bg-[#F6F6F3] shadow-xl safe-top ${
           isChatTab ? 'flex h-full flex-col overflow-hidden' : 'min-h-[100dvh]'
         }`}
       >
@@ -244,26 +246,10 @@ export default function App() {
             />
           )}
 
-          {activeTab === 'explain' && (
-            <AiExplainPage
-              settings={settings}
-              subjects={subjects}
-              chapters={chapters}
-              mistakes={mistakes}
-              focusSessions={focusSessions}
-              chatSessions={chatSessions}
-              chatMessages={chatMessages}
-              pendingDraft={pendingExplainDraft}
-              onConsumeDraft={() => setPendingExplainDraft(null)}
-              onOpenAiSettings={() => {
-                setFocusAiSettings(true);
-                setActiveTab('settings');
-              }}
-            />
-          )}
-
           {activeTab === 'ai' && (
-            <AiTutorPage
+            <AiWorkspacePage
+              mode={aiMode}
+              onChangeMode={setAiMode}
               settings={settings}
               subjects={subjects}
               chapters={chapters}
@@ -271,8 +257,10 @@ export default function App() {
               focusSessions={focusSessions}
               chatSessions={chatSessions}
               chatMessages={chatMessages}
-              pendingDraft={pendingAiDraft}
-              onConsumeDraft={() => setPendingAiDraft(null)}
+              pendingExplainDraft={pendingExplainDraft}
+              onConsumeExplainDraft={() => setPendingExplainDraft(null)}
+              pendingTutorDraft={pendingAiDraft}
+              onConsumeTutorDraft={() => setPendingAiDraft(null)}
               onOpenAiSettings={() => {
                 setFocusAiSettings(true);
                 setActiveTab('settings');

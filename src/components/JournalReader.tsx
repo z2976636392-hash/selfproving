@@ -798,49 +798,33 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
   // ===== DIRECTORY / APPENDIX VIEW =====
   return (
     <div className="space-y-3">
-      {/* Header Stats Card */}
-      <div className="rounded-3xl border border-teal-200/80 bg-gradient-to-br from-teal-700 to-teal-600 p-4 text-white shadow-sm">
-        <div className="flex items-center justify-between">
+      {/* Minimalist Editorial Stats Card */}
+      <div className="apple-card rounded-2xl p-4">
+        <div className="flex items-center justify-between gap-3">
           <div>
-            <div className="text-xs font-medium text-teal-100">
-              2027 考研英语二 · 外刊精读库
+            <div className="text-[11px] font-medium text-zinc-400">
+              外刊精读 · 583 词汇搭配 · 100 长难句
             </div>
-            <div className="mt-0.5 text-lg font-extrabold">
-              25 篇外刊 · 100 句长难句
-            </div>
-          </div>
-          <div className="rounded-2xl bg-white/15 px-3 py-1.5 text-right">
-            <div className="text-[10px] text-teal-100">已精读</div>
-            <div className="text-base font-extrabold tabular-nums">
-              {doneCount} / {dataset.passages.length}
+            <div className="mt-0.5 text-base font-bold text-zinc-900">
+              已精读 {doneCount} / {dataset.passages.length} 篇
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => setSubTab((t) => (t === 'list' ? 'toolbox' : 'list'))}
+            className="shrink-0 rounded-full border border-black/[0.08] bg-zinc-50 px-3 py-1 text-[11px] font-semibold text-zinc-700"
+          >
+            {subTab === 'list' ? '句型与抽象词' : '返回 25 篇目录'}
+          </button>
         </div>
-        <p className="mt-1.5 text-[11px] text-teal-100/90">
-          点开任意一篇即进入沉浸式独立阅读界面，轻点单词底部即时弹出红宝书释义
-        </p>
-      </div>
-
-      {/* Sub-view switcher: 25 Passages vs Appendix Writing Patterns & Nouns */}
-      <div className="grid grid-cols-2 rounded-2xl bg-slate-200/70 p-1">
-        <button
-          type="button"
-          onClick={() => setSubTab('list')}
-          className={`rounded-xl py-1.5 text-xs font-bold transition ${
-            subTab === 'list' ? 'bg-white text-teal-700 shadow-xs' : 'text-slate-600'
-          }`}
-        >
-          外刊篇目（25）
-        </button>
-        <button
-          type="button"
-          onClick={() => setSubTab('toolbox')}
-          className={`rounded-xl py-1.5 text-xs font-bold transition ${
-            subTab === 'toolbox' ? 'bg-white text-teal-700 shadow-xs' : 'text-slate-600'
-          }`}
-        >
-          高分句型与抽象词
-        </button>
+        <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-zinc-100">
+          <div
+            className="h-full rounded-full bg-[#0F4C81] transition-all"
+            style={{
+              width: `${Math.round((doneCount / Math.max(1, dataset.passages.length)) * 100)}%`,
+            }}
+          />
+        </div>
       </div>
 
       {toastMsg && (

@@ -168,101 +168,64 @@ export function SubjectsPage({
     if (expandedChapterId === chapterId) setExpandedChapterId(null);
   };
 
-  return (
-    <div className="space-y-4 pb-24">
-      <header className="flex items-center justify-between gap-2 pt-1">
-        <div className="min-w-0">
-          <h1 className="text-lg font-bold text-slate-900">科目与考纲知识树</h1>
-          <p className="text-xs text-slate-500">
-            点按状态胶囊打卡掌握度，支持离线公式与红宝书刷词
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setShowAddChapter((v) => !v)}
-          className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-[#0F4C81] px-3 py-1.5 text-xs font-semibold text-white shadow-xs active:scale-95"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          加章节
-        </button>
-      </header>
+  const currentMasteryPct = currentSubject
+    ? computeSubjectMasteryPercent(chapters, currentSubject.id)
+    : 0;
 
-      {/* Subject Selector Cards */}
-      <div className="no-scrollbar flex gap-2.5 overflow-x-auto pb-1">
-        {enabledSubjects.map((subj) => {
-          const pct = computeSubjectMasteryPercent(chapters, subj.id);
-          const active = subj.id === selectedSubjectId;
-          return (
-            <button
-              key={subj.id}
-              type="button"
-              onClick={() => setSelectedSubjectId(subj.id)}
-              className={`min-w-[144px] shrink-0 rounded-2xl border p-3 text-left transition ${
-                active
-                  ? 'border-transparent text-white shadow-md'
-                  : 'border-slate-200/80 bg-white text-slate-800'
-              }`}
-              style={active ? { backgroundColor: subj.color } : undefined}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold">{subj.shortName}</span>
-                <span
-                  className={`text-[11px] font-semibold ${
-                    active ? 'text-white/90' : 'text-slate-400'
-                  }`}
-                >
-                  目标 {subj.targetScore}
-                </span>
-              </div>
-              <div
-                className={`mt-1 truncate text-[11px] ${
-                  active ? 'text-white/85' : 'text-slate-500'
+  return (
+    <div className="space-y-3 pb-24">
+      {/* Compact Minimalist Top Chrome (2 rows instead of 5 stacked blocks!) */}
+      <header className="space-y-2.5 pt-1">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-baseline gap-2">
+            <h1 className="text-lg font-bold tracking-tight text-zinc-900">考纲</h1>
+            {currentSubject && (
+              <span className="text-[11px] font-medium text-zinc-400 tabular-nums">
+                {currentSubject.shortName} · 掌握 {currentMasteryPct}% · 目标 {currentSubject.targetScore}
+              </span>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowAddChapter((v) => !v)}
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border border-black/[0.08] bg-white px-2.5 py-1 text-[11px] font-semibold text-zinc-700 shadow-2xs active:scale-95"
+          >
+            <Plus className="h-3 w-3" />
+            加章节
+          </button>
+        </div>
+
+        {/* Sleek Single-Row Subject Selector Pills */}
+        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+          {enabledSubjects.map((subj) => {
+            const pct = computeSubjectMasteryPercent(chapters, subj.id);
+            const active = subj.id === selectedSubjectId;
+            return (
+              <button
+                key={subj.id}
+                type="button"
+                onClick={() => setSelectedSubjectId(subj.id)}
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  active
+                    ? 'bg-zinc-900 text-white shadow-2xs'
+                    : 'bg-white text-zinc-600 ring-1 ring-black/[0.06]'
                 }`}
               >
-                {subj.name}
-              </div>
-              <div className="mt-2.5 flex items-center gap-2">
-                <div
-                  className={`h-1.5 flex-1 overflow-hidden rounded-full ${
-                    active ? 'bg-white/25' : 'bg-slate-100'
-                  }`}
-                >
-                  <div
-                    className={`h-full rounded-full transition-all ${
-                      active ? 'bg-white' : ''
-                    }`}
-                    style={{
-                      width: `${pct}%`,
-                      backgroundColor: active ? undefined : subj.color,
-                    }}
-                  />
-                </div>
-                <span className="text-[11px] font-bold tabular-nums">{pct}%</span>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Current Subject Summary */}
-      {currentSubject && (
-        <div className="flex items-center justify-between rounded-2xl border border-slate-200/70 bg-white px-4 py-3">
-          <div>
-            <div className="text-sm font-bold text-slate-800">{currentSubject.name}</div>
-            <div className="text-xs text-slate-500">{currentSubject.subtitle}</div>
-          </div>
-          <div className="text-right">
-            <div className="text-xs text-slate-400">共 {currentChapters.length} 章</div>
-            <div className="text-xs font-semibold text-emerald-600">
-              已掌握 {currentChapters.filter((c) => c.mastery === 3).length} 章
-            </div>
-          </div>
+                <span>{subj.shortName}</span>
+                {pct > 0 && (
+                  <span className={`text-[10px] tabular-nums ${active ? 'text-zinc-300' : 'text-zinc-400'}`}>
+                    {pct}%
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
-      )}
+      </header>
 
-      {/* Math II Sub-Mode Switcher: Formulas / Methods / Mock Exams / Chapters */}
+      {/* Sub-Mode Segmented Controls (Apple Style) */}
       {selectedSubjectId === 'math2' && (
-        <div className="grid grid-cols-4 gap-1 rounded-2xl bg-slate-200/70 p-1">
+        <div className="grid grid-cols-4 gap-1 rounded-xl bg-black/[0.05] p-0.5">
           {(
             [
               { id: 'formulas', label: '公式结论' },
@@ -275,10 +238,10 @@ export function SubjectsPage({
               key={tab.id}
               type="button"
               onClick={() => setMathSubTab(tab.id)}
-              className={`rounded-xl py-2 text-xs font-bold transition ${
+              className={`rounded-[10px] py-1.5 text-xs font-semibold transition ${
                 mathSubTab === tab.id
-                  ? 'bg-white text-[#0F4C81] shadow-xs'
-                  : 'text-slate-600'
+                  ? 'bg-white text-zinc-900 shadow-2xs'
+                  : 'text-zinc-500'
               }`}
             >
               {tab.label}
@@ -287,16 +250,15 @@ export function SubjectsPage({
         </div>
       )}
 
-      {/* English II Sub-Mode Switcher: Hongbaoshu / 25 Journals / Chapters */}
       {selectedSubjectId === 'english2' && (
-        <div className="grid grid-cols-3 gap-1 rounded-2xl bg-slate-200/70 p-1">
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/[0.05] p-0.5">
           <button
             type="button"
             onClick={() => setEnglishSubTab('vocab')}
-            className={`rounded-xl py-2 text-xs font-bold transition ${
+            className={`rounded-[10px] py-1.5 text-xs font-semibold transition ${
               englishSubTab === 'vocab'
-                ? 'bg-white text-teal-700 shadow-xs'
-                : 'text-slate-600'
+                ? 'bg-white text-zinc-900 shadow-2xs'
+                : 'text-zinc-500'
             }`}
           >
             红宝书(6551)
@@ -304,10 +266,10 @@ export function SubjectsPage({
           <button
             type="button"
             onClick={() => setEnglishSubTab('journals')}
-            className={`rounded-xl py-2 text-xs font-bold transition ${
+            className={`rounded-[10px] py-1.5 text-xs font-semibold transition ${
               englishSubTab === 'journals'
-                ? 'bg-white text-teal-700 shadow-xs'
-                : 'text-slate-600'
+                ? 'bg-white text-zinc-900 shadow-2xs'
+                : 'text-zinc-500'
             }`}
           >
             外刊精读(25)
@@ -315,10 +277,10 @@ export function SubjectsPage({
           <button
             type="button"
             onClick={() => setEnglishSubTab('chapters')}
-            className={`rounded-xl py-2 text-xs font-bold transition ${
+            className={`rounded-[10px] py-1.5 text-xs font-semibold transition ${
               englishSubTab === 'chapters'
-                ? 'bg-white text-teal-700 shadow-xs'
-                : 'text-slate-600'
+                ? 'bg-white text-zinc-900 shadow-2xs'
+                : 'text-zinc-500'
             }`}
           >
             考纲章节
@@ -326,9 +288,8 @@ export function SubjectsPage({
         </div>
       )}
 
-      {/* Mechanical Design Sub-Mode Switcher: Principle (26) / Design (39) / Chapters */}
       {selectedSubjectId === 'mech-design' && (
-        <div className="grid grid-cols-3 gap-1 rounded-2xl bg-slate-200/70 p-1">
+        <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/[0.05] p-0.5">
           {(
             [
               { id: 'principle', label: '机械原理(26)' },
@@ -340,10 +301,10 @@ export function SubjectsPage({
               key={tab.id}
               type="button"
               onClick={() => setMechSubTab(tab.id)}
-              className={`rounded-xl py-2 text-xs font-bold transition ${
+              className={`rounded-[10px] py-1.5 text-xs font-semibold transition ${
                 mechSubTab === tab.id
-                  ? 'bg-white text-amber-700 shadow-xs'
-                  : 'text-slate-600'
+                  ? 'bg-white text-zinc-900 shadow-2xs'
+                  : 'text-zinc-500'
               }`}
             >
               {tab.label}

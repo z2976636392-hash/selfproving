@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   AlertCircle,
   ArrowDown,
   BookmarkPlus,
-  Bot,
   Camera,
   Copy,
   FileDown,
@@ -60,6 +59,7 @@ interface AiTutorPageProps {
   pendingDraft: AiDraftPayload | null;
   onConsumeDraft: () => void;
   onOpenAiSettings: () => void;
+  modeSwitcher?: ReactNode;
 }
 
 const PERSONA_ORDER: AiPersonaId[] = ['math2', 'english2', 'mech', 'planner'];
@@ -82,6 +82,7 @@ export function AiTutorPage({
   pendingDraft,
   onConsumeDraft,
   onOpenAiSettings,
+  modeSwitcher,
 }: AiTutorPageProps) {
   const [personaId, setPersonaId] = useState<AiPersonaId>('math2');
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
@@ -478,24 +479,20 @@ export function AiTutorPage({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      {/* Persistent Pinned Top Toolbar */}
-      <header className="relative z-30 shrink-0 space-y-2 border-b border-slate-200/75 bg-[#F5F7FA] pb-2.5">
+      {/* Minimalist Persistent Top Toolbar */}
+      <header className="relative z-30 shrink-0 space-y-2 border-b border-black/[0.06] bg-[#F6F6F3] pb-2.5">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#0F4C81] text-white">
-              <Bot className="h-3.5 w-3.5" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-sm font-bold leading-tight text-slate-900">AI 考研助教</h1>
-              <p className="truncate text-[10px] text-slate-500">{currentPersona.name}</p>
-            </div>
+          <div className="min-w-0">
+            {modeSwitcher ?? (
+              <h1 className="text-sm font-bold text-zinc-900">{currentPersona.name}</h1>
+            )}
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
             {currentMessages.length > 0 && (
               <button
                 type="button"
                 onClick={() => void handleExportSessionNote()}
-                className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2 py-1 text-xs text-slate-600"
+                className="inline-flex items-center gap-1 rounded-xl border border-black/[0.07] bg-white px-2 py-1 text-[11px] font-medium text-zinc-600"
                 title="导出整段对话为 Markdown 笔记"
               >
                 <FileDown className="h-3.5 w-3.5" />
@@ -505,7 +502,7 @@ export function AiTutorPage({
             <button
               type="button"
               onClick={() => setShowHistory((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-600"
+              className="inline-flex items-center gap-1 rounded-xl border border-black/[0.07] bg-white px-2 py-1 text-[11px] font-medium text-zinc-600"
             >
               <History className="h-3.5 w-3.5" />
               历史
@@ -517,7 +514,7 @@ export function AiTutorPage({
                 setErrorMsg(null);
                 setShowScrollBottom(false);
               }}
-              className="inline-flex items-center gap-1 rounded-xl bg-[#0F4C81]/10 px-2.5 py-1 text-xs font-semibold text-[#0F4C81]"
+              className="inline-flex items-center gap-1 rounded-xl bg-zinc-900 px-2.5 py-1 text-[11px] font-semibold text-white"
             >
               <MessageSquarePlus className="h-3.5 w-3.5" />
               新对话
@@ -525,7 +522,7 @@ export function AiTutorPage({
           </div>
         </div>
 
-        {/* Persona Pills (always accessible) */}
+        {/* Persona Pills (compact minimalist row) */}
         <div className="grid grid-cols-4 gap-1.5">
           {PERSONA_ORDER.map((pid) => {
             const p = AI_PERSONAS[pid];
@@ -539,10 +536,10 @@ export function AiTutorPage({
                   setActiveSessionId(null);
                   setShowScrollBottom(false);
                 }}
-                className={`rounded-xl py-1.5 text-xs font-semibold transition ${
+                className={`rounded-full py-1 text-[11px] font-semibold transition ${
                   active
-                    ? 'bg-[#0F4C81] text-white shadow-xs'
-                    : 'bg-white text-slate-600 ring-1 ring-slate-200'
+                    ? 'bg-zinc-900 text-white'
+                    : 'bg-white text-zinc-600 ring-1 ring-black/[0.07]'
                 }`}
               >
                 {p.shortName}

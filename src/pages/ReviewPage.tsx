@@ -251,16 +251,16 @@ export function ReviewPage({
   const totalDueCardsCount = flashcards.filter((c) => isDueForReview(c.nextReviewAt, now)).length;
 
   return (
-    <div className="space-y-4 pb-24">
-      {/* Mode Segmented Control */}
-      <div className="grid grid-cols-2 rounded-2xl bg-slate-200/70 p-1">
+    <div className="space-y-3 pb-24 pt-1">
+      {/* Apple-Style Segmented Control */}
+      <div className="grid grid-cols-2 rounded-xl bg-black/[0.05] p-0.5">
         <button
           type="button"
           onClick={() => setMode('mistakes')}
-          className={`rounded-xl py-2 text-xs font-bold transition ${
+          className={`rounded-[10px] py-1.5 text-xs font-semibold transition ${
             mode === 'mistakes'
-              ? 'bg-white text-[#0F4C81] shadow-xs'
-              : 'text-slate-600'
+              ? 'bg-white text-zinc-900 shadow-2xs'
+              : 'text-zinc-500'
           }`}
         >
           错题本（待复 {dueMistakesCount}）
@@ -268,18 +268,18 @@ export function ReviewPage({
         <button
           type="button"
           onClick={() => setMode('flashcards')}
-          className={`rounded-xl py-2 text-xs font-bold transition ${
+          className={`rounded-[10px] py-1.5 text-xs font-semibold transition ${
             mode === 'flashcards'
-              ? 'bg-white text-[#0F4C81] shadow-xs'
-              : 'text-slate-600'
+              ? 'bg-white text-zinc-900 shadow-2xs'
+              : 'text-zinc-500'
           }`}
         >
           抽背卡片（待背 {totalDueCardsCount}）
         </button>
       </div>
 
-      {/* Shared Subject Filter Pills */}
-      <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1">
+      {/* Compact Subject Filter Pills */}
+      <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto">
         <button
           type="button"
           onClick={() => {
@@ -287,10 +287,10 @@ export function ReviewPage({
             setCardCategoryFilter('all');
             setIsFlipped(false);
           }}
-          className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
+          className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
             subjectFilter === 'all'
-              ? 'bg-slate-800 text-white'
-              : 'bg-white text-slate-600 ring-1 ring-slate-200'
+              ? 'bg-zinc-900 text-white'
+              : 'bg-white text-zinc-600 ring-1 ring-black/[0.06]'
           }`}
         >
           全部科目
@@ -304,12 +304,11 @@ export function ReviewPage({
               setCardCategoryFilter('all');
               setIsFlipped(false);
             }}
-            className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
+            className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold transition ${
               subjectFilter === s.id
-                ? 'text-white'
-                : 'bg-white text-slate-600 ring-1 ring-slate-200'
+                ? 'bg-zinc-900 text-white'
+                : 'bg-white text-zinc-600 ring-1 ring-black/[0.06]'
             }`}
-            style={subjectFilter === s.id ? { backgroundColor: s.color } : undefined}
           >
             {s.shortName}
           </button>
@@ -319,63 +318,49 @@ export function ReviewPage({
       {/* MISTAKES MODE */}
       {mode === 'mistakes' && (
         <div className="space-y-3">
-          {/* Error reason filter pills */}
-          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
-            <button
-              type="button"
-              onClick={() => setReasonFilter('all')}
-              className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-                reasonFilter === 'all'
-                  ? 'bg-[#0F4C81] text-white'
-                  : 'bg-white text-slate-500 ring-1 ring-slate-200'
-              }`}
-            >
-              全部错因
-            </button>
-            {ERROR_REASONS.map((reason) => (
-              <button
-                key={reason}
-                type="button"
-                onClick={() => setReasonFilter(reason)}
-                className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
-                  reasonFilter === reason
-                    ? 'bg-amber-600 text-white'
-                    : 'bg-white text-slate-600 ring-1 ring-slate-200'
-                }`}
-              >
-                {reason}
-              </button>
-            ))}
-          </div>
-
+          {/* Compact Single Action + Reason Filter Row */}
           <div className="flex items-center justify-between gap-2">
-            <label className="inline-flex items-center gap-1.5 text-xs text-slate-600">
-              <input
-                type="checkbox"
-                checked={onlyDueMistakes}
-                onChange={(e) => setOnlyDueMistakes(e.target.checked)}
-                className="h-3.5 w-3.5 rounded accent-[#0F4C81]"
-              />
-              只看到期复习
-            </label>
-            <div className="flex items-center gap-1.5">
+            <div className="flex min-w-0 items-center gap-2">
+              <select
+                value={reasonFilter}
+                onChange={(e) => setReasonFilter(e.target.value as 'all' | ErrorReason)}
+                className="rounded-xl border border-black/[0.07] bg-white px-2.5 py-1.5 text-[11px] font-medium text-zinc-700 outline-none"
+              >
+                <option value="all">全部错因</option>
+                {ERROR_REASONS.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+              <label className="inline-flex shrink-0 items-center gap-1 text-[11px] text-zinc-500">
+                <input
+                  type="checkbox"
+                  checked={onlyDueMistakes}
+                  onChange={(e) => setOnlyDueMistakes(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded accent-zinc-900"
+                />
+                仅到期
+              </label>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
               {filteredMistakes.length > 0 && (
                 <button
                   type="button"
                   onClick={() => void handleExportMistakes()}
-                  className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 active:bg-slate-50"
+                  className="inline-flex items-center gap-1 rounded-full border border-black/[0.07] bg-white px-2.5 py-1.5 text-[11px] font-medium text-zinc-600"
                 >
-                  <Download className="h-3.5 w-3.5" />
-                  导出 .md
+                  <Download className="h-3 w-3" />
+                  导出
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => setShowAddMistake((v) => !v)}
-                className="inline-flex items-center gap-1 rounded-full bg-[#0F4C81] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs active:scale-95"
+                className="inline-flex items-center gap-1 rounded-full bg-zinc-900 px-3 py-1.5 text-[11px] font-semibold text-white active:scale-95"
               >
                 <Plus className="h-3.5 w-3.5" />
-                录入错题
+                录入
               </button>
             </div>
           </div>

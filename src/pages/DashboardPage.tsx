@@ -53,10 +53,10 @@ interface DashboardPageProps {
 const TIMER_PRESETS = [25, 45, 60];
 
 const HEATMAP_COLORS: Record<0 | 1 | 2 | 3 | 4, string> = {
-  0: 'bg-slate-100',
-  1: 'bg-sky-200',
-  2: 'bg-sky-400',
-  3: 'bg-[#1D74A8]',
+  0: 'bg-zinc-100',
+  1: 'bg-[#0F4C81]/20',
+  2: 'bg-[#0F4C81]/45',
+  3: 'bg-[#0F4C81]/75',
   4: 'bg-[#0F4C81]',
 };
 
@@ -391,121 +391,100 @@ export function DashboardPage({
 
   return (
     <div className="space-y-4 pb-24">
-      {/* XJTU Hero Countdown Banner */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0F4C81] via-[#135B96] to-[#1D74A8] p-5 text-white shadow-lg shadow-[#0F4C81]/20">
-        <div className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-white/10 blur-2xl" />
+      {/* Editorial Minimalist Masthead */}
+      <section className="pt-1 pb-1">
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[11px] font-medium backdrop-blur-sm">
+          <div className="min-w-0">
+            <div className="text-[11px] font-medium tracking-wide text-zinc-400">
               {settings.targetSchool} · {settings.targetMajor}
-            </span>
-            <h1 className="mt-2 text-lg font-bold tracking-tight">selfproving</h1>
-            <p className="mt-0.5 text-xs text-sky-100/90">{settings.motto}</p>
-          </div>
-          <div className="rounded-2xl bg-white/15 px-3.5 py-2 text-right backdrop-blur-sm">
-            <div className="text-[11px] text-sky-100">距 {settings.examDate}</div>
-            <div className="flex items-baseline justify-end gap-1">
-              <span className="text-3xl font-extrabold tabular-nums">{daysLeft}</span>
-              <span className="text-xs font-medium">天</span>
             </div>
+            <div className="mt-1 flex items-baseline gap-2">
+              <h1 className="text-[28px] font-extrabold tracking-tight text-zinc-900 tabular-nums leading-none">
+                {daysLeft}
+              </h1>
+              <span className="text-sm font-semibold text-zinc-500">
+                天后初试（{settings.examDate}）
+              </span>
+            </div>
+            {settings.motto && (
+              <p className="mt-1.5 truncate text-[11px] text-zinc-400">{settings.motto}</p>
+            )}
           </div>
+          <button
+            type="button"
+            onClick={onJumpToAiPlanner}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-black/[0.08] bg-white px-3 py-1.5 text-[11px] font-semibold text-zinc-800 shadow-2xs active:scale-95"
+          >
+            <Sparkles className="h-3 w-3 text-[#0F4C81]" />
+            AI 规划
+          </button>
         </div>
 
-        {/* Daily Progress Row */}
-        <div className="mt-4 rounded-2xl bg-black/15 p-3 backdrop-blur-sm">
-          <div className="flex items-center justify-between text-xs">
-            <span className="flex items-center gap-1.5 text-sky-100">
-              <Flame className="h-3.5 w-3.5 text-amber-300" />
-              今日专注：{formatMinutes(todayFocusMinutes)} / {formatMinutes(settings.dailyGoalMinutes)}
+        {/* Hairline Focus Progress */}
+        <div className="mt-3 space-y-1.5">
+          <div className="flex items-center justify-between text-[11px] text-zinc-500">
+            <span>
+              今日专注 <strong className="font-semibold text-zinc-800">{formatMinutes(todayFocusMinutes)}</strong> / {formatMinutes(settings.dailyGoalMinutes)}
             </span>
-            <span className="font-semibold text-white">{goalProgress}%</span>
+            <span className="tabular-nums">
+              任务 {completedTasksCount}/{todayTasks.length} · {goalProgress}%
+            </span>
           </div>
-          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-white/20">
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200/80">
             <div
-              className="h-full rounded-full bg-amber-300 transition-all duration-500"
+              className="h-full rounded-full bg-[#0F4C81] transition-all duration-500"
               style={{ width: `${goalProgress}%` }}
             />
-          </div>
-          <div className="mt-2 flex items-center justify-between text-[11px] text-sky-100/90">
-            <span>
-              今日任务：{completedTasksCount} / {todayTasks.length} 已完成
-            </span>
-            <button
-              type="button"
-              onClick={onJumpToAiPlanner}
-              className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 font-medium text-white active:bg-white/30"
-            >
-              <Sparkles className="h-3 w-3" />
-              AI 规划今日
-            </button>
           </div>
         </div>
       </section>
 
-      {/* Quick English Study Shortcuts */}
-      <div className="grid grid-cols-2 gap-2">
+      {/* Subtle Quick Access Pill Row */}
+      <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
         <button
           type="button"
           onClick={onJumpToEnglishJournals}
-          className="flex items-center justify-between rounded-2xl border border-teal-200/80 bg-white px-3.5 py-2.5 text-left shadow-2xs transition active:scale-[0.98]"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-black/[0.06] bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-700 shadow-2xs active:scale-95"
         >
-          <div>
-            <div className="text-xs font-bold text-teal-800">外刊精读 (25)</div>
-            <div className="text-[10px] text-slate-500">100 长难句 · 点词查词</div>
-          </div>
-          <BookOpen className="h-4 w-4 shrink-0 text-teal-600" />
+          <BookOpen className="h-3.5 w-3.5 text-[#0F4C81]" />
+          外刊精读 <span className="text-[11px] text-zinc-400">25</span>
         </button>
         <button
           type="button"
           onClick={onJumpToEnglishVocab}
-          className="flex items-center justify-between rounded-2xl border border-sky-200/80 bg-white px-3.5 py-2.5 text-left shadow-2xs transition active:scale-[0.98]"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-black/[0.06] bg-white px-3.5 py-1.5 text-xs font-medium text-zinc-700 shadow-2xs active:scale-95"
         >
-          <div>
-            <div className="text-xs font-bold text-[#0F4C81]">红宝书 (6551)</div>
-            <div className="text-[10px] text-slate-500">59 单元 · 闪卡速刷</div>
-          </div>
-          <Sparkles className="h-4 w-4 shrink-0 text-[#0F4C81]" />
+          <Sparkles className="h-3.5 w-3.5 text-[#0F4C81]" />
+          红宝书 <span className="text-[11px] text-zinc-400">6551</span>
         </button>
+        {dueReviewCount > 0 && (
+          <button
+            type="button"
+            onClick={onJumpToReview}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-zinc-900 px-3.5 py-1.5 text-xs font-semibold text-white active:scale-95"
+          >
+            到期复习 {dueReviewCount}
+          </button>
+        )}
       </div>
 
-      {/* Due Review Quick Banner */}
-      {dueReviewCount > 0 && (
-        <button
-          type="button"
-          onClick={onJumpToReview}
-          className="flex w-full items-center justify-between rounded-2xl border border-amber-200/80 bg-amber-50/90 px-4 py-3 text-left transition active:scale-[0.99]"
-        >
-          <div>
-            <div className="text-sm font-semibold text-amber-900">
-              今日有 {dueReviewCount} 项到期复习（错题 / 单词与公式卡）
-            </div>
-            <div className="text-xs text-amber-700/90">
-              趁艾宾浩斯遗忘临界点巩固一遍，点击立即抽背
-            </div>
-          </div>
-          <span className="shrink-0 rounded-full bg-amber-500 px-3 py-1 text-xs font-semibold text-white">
-            去复习
-          </span>
-        </button>
-      )}
-
-      {/* Embedded Pomodoro Timer */}
-      <section className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm">
+      {/* Minimalist Pomodoro Timer */}
+      <section className="apple-card rounded-2xl p-4">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Clock className="h-4 w-4 text-[#0F4C81]" />
-            <h2 className="text-sm font-bold text-slate-800">考研专注计时</h2>
+          <div className="flex items-center gap-1.5">
+            <Clock className="h-3.5 w-3.5 text-zinc-400" />
+            <h2 className="text-xs font-semibold tracking-wide text-zinc-500">专注计时</h2>
           </div>
-          <div className="flex items-center gap-1 rounded-full bg-slate-100 p-0.5">
+          <div className="flex items-center gap-1 rounded-lg bg-zinc-100 p-0.5">
             {TIMER_PRESETS.map((m) => (
               <button
                 key={m}
                 type="button"
                 onClick={() => handleSelectPreset(m)}
-                className={`rounded-full px-2.5 py-0.5 text-xs font-medium transition ${
+                className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition ${
                   presetMinutes === m
-                    ? 'bg-[#0F4C81] text-white shadow-xs'
-                    : 'text-slate-600'
+                    ? 'bg-white text-zinc-900 shadow-2xs'
+                    : 'text-zinc-500'
                 }`}
               >
                 {m}m
@@ -515,7 +494,7 @@ export function DashboardPage({
         </div>
 
         {/* Subject Pills */}
-        <div className="no-scrollbar mt-3 flex gap-1.5 overflow-x-auto pb-1">
+        <div className="no-scrollbar mt-3 flex gap-1.5 overflow-x-auto">
           {enabledSubjects.map((subj) => {
             const active = subj.id === focusSubjectId;
             return (
@@ -523,12 +502,11 @@ export function DashboardPage({
                 key={subj.id}
                 type="button"
                 onClick={() => setFocusSubjectId(subj.id)}
-                className={`shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition ${
+                className={`shrink-0 rounded-full px-3 py-1 text-[11px] font-medium transition ${
                   active
-                    ? 'border-transparent text-white shadow-xs'
-                    : 'border-slate-200 bg-slate-50 text-slate-600'
+                    ? 'bg-zinc-900 text-white'
+                    : 'bg-zinc-100/80 text-zinc-600'
                 }`}
-                style={active ? { backgroundColor: subj.color } : undefined}
               >
                 {subj.shortName}
               </button>
@@ -537,41 +515,41 @@ export function DashboardPage({
         </div>
 
         {/* Clock Display & Controls */}
-        <div className="mt-3 flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3">
+        <div className="mt-3.5 flex items-center justify-between border-t border-zinc-100 pt-3">
           <div>
-            <div className="text-3xl font-extrabold tracking-wider text-slate-900 tabular-nums">
+            <div className="text-[34px] font-bold tracking-tight text-zinc-900 tabular-nums leading-none">
               {displayMinutes}:{displaySeconds}
             </div>
-            <div className="mt-0.5 text-[11px] text-slate-500">
-              当前科目：{subjectMap.get(focusSubjectId)?.name ?? '未选择'}
-              {isRunning ? ' · 锁屏/切页后台不丢时' : ''}
+            <div className="mt-1 text-[11px] text-zinc-400">
+              {subjectMap.get(focusSubjectId)?.shortName ?? '学习'}
+              {isRunning ? ' · 后台真实计时中' : ' · 准备就绪'}
             </div>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={handleToggleTimer}
-              className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#0F4C81] text-white shadow-md shadow-[#0F4C81]/25 active:scale-95"
+              className="flex h-11 w-11 items-center justify-center rounded-full bg-zinc-900 text-white shadow-sm active:scale-95"
               aria-label={isRunning ? '暂停专注' : '开始专注'}
             >
-              {isRunning ? <Pause className="h-5 w-5" /> : <Play className="h-5 w-5 pl-0.5" />}
+              {isRunning ? <Pause className="h-4.5 w-4.5" /> : <Play className="h-4.5 w-4.5 pl-0.5" />}
             </button>
             <button
               type="button"
               onClick={handleResetTimer}
-              className="flex h-10 w-10 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-600 active:scale-95"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.07] bg-white text-zinc-500 active:scale-95"
               aria-label="重置计时器"
             >
-              <RotateCcw className="h-4 w-4" />
+              <RotateCcw className="h-3.5 w-3.5" />
             </button>
             {elapsedSeconds >= 60 && (
               <button
                 type="button"
                 onClick={handleSavePartialFocus}
-                className="flex h-10 items-center gap-1 rounded-2xl bg-emerald-600 px-3 text-xs font-semibold text-white active:scale-95"
+                className="flex h-9 items-center gap-1 rounded-full bg-[#0F4C81] px-3 text-[11px] font-semibold text-white active:scale-95"
                 title="提前结束并记入已专注时长"
               >
-                <Save className="h-3.5 w-3.5" />
+                <Save className="h-3 w-3" />
                 结算
               </button>
             )}
@@ -579,141 +557,63 @@ export function DashboardPage({
         </div>
 
         {timerFeedback && (
-          <div className="mt-2 rounded-xl bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700">
+          <div className="mt-2.5 rounded-xl bg-zinc-100 px-3 py-1.5 text-xs font-medium text-zinc-700">
             {timerFeedback}
           </div>
         )}
       </section>
 
-      {/* 12-Week Study Streak & Consistency Heatmap */}
-      <section className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-2xs">
+      {/* Today's Tasks Section (placed right below timer for immediate action!) */}
+      <section className="apple-card rounded-2xl p-4">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5">
-            <Flame className="h-4 w-4 text-amber-500" />
-            <h2 className="text-sm font-bold text-slate-800">连续坚持与专注热力图</h2>
-          </div>
-          <span className="text-[11px] font-semibold text-[#0F4C81]">
-            近 12 周
-          </span>
-        </div>
-
-        <div className="mt-2.5 grid grid-cols-3 gap-2 text-center">
-          <div className="rounded-2xl bg-amber-50/80 px-2 py-2">
-            <div className="text-base font-extrabold text-amber-700 tabular-nums">
-              {streakStats.currentStreak} 天
-            </div>
-            <div className="text-[10px] text-amber-700/80">当前连续打卡</div>
-          </div>
-          <div className="rounded-2xl bg-sky-50/80 px-2 py-2">
-            <div className="text-base font-extrabold text-[#0F4C81] tabular-nums">
-              {streakStats.longestStreak} 天
-            </div>
-            <div className="text-[10px] text-slate-500">最长连续记录</div>
-          </div>
-          <div className="rounded-2xl bg-emerald-50/80 px-2 py-2">
-            <div className="text-base font-extrabold text-emerald-700 tabular-nums">
-              {formatMinutes(streakStats.totalMinutes)}
-            </div>
-            <div className="text-[10px] text-slate-500">
-              累计（{streakStats.activeDays} 天）
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-3 overflow-x-auto pb-0.5">
-          <div className="grid grid-cols-12 gap-1.5">
-            {heatmapCols.map((col, wIdx) => (
-              <div key={wIdx} className="grid grid-rows-7 gap-1.5">
-                {col.map((cell) => (
-                  <button
-                    key={cell.dateKey}
-                    type="button"
-                    onClick={() => setSelectedHeatmapCell(cell)}
-                    title={`${cell.dateKey}: ${cell.minutes} 分钟`}
-                    className={`aspect-square w-full rounded-[4px] transition ${
-                      HEATMAP_COLORS[cell.level]
-                    } ${
-                      selectedHeatmapCell?.dateKey === cell.dateKey
-                        ? 'ring-2 ring-[#0F4C81] ring-offset-1'
-                        : ''
-                    }`}
-                  />
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="mt-2 flex items-center justify-between text-[10px] text-slate-400">
-          <span>
-            {selectedHeatmapCell
-              ? `${selectedHeatmapCell.dateKey}：已专注 ${formatMinutes(selectedHeatmapCell.minutes)}`
-              : '点击任意小方格查看当天专注时长'}
-          </span>
-          <div className="flex items-center gap-1">
-            <span>少</span>
-            {([0, 1, 2, 3, 4] as const).map((lv) => (
-              <span
-                key={lv}
-                className={`inline-block h-2.5 w-2.5 rounded-[2px] ${HEATMAP_COLORS[lv]}`}
-              />
-            ))}
-            <span>多</span>
-          </div>
-        </div>
-      </section>
-
-      {/* Daily Tasks Section */}
-      <section className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-slate-800">今日学习清单</h2>
+          <h2 className="text-xs font-semibold tracking-wide text-zinc-500">今日任务</h2>
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setShowTemplates((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-600"
+              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium text-zinc-500 hover:bg-zinc-100"
             >
-              <LayoutTemplate className="h-3.5 w-3.5" />
+              <LayoutTemplate className="h-3 w-3" />
               模板
             </button>
             <button
               type="button"
               onClick={() => setShowAddTask((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-full bg-[#0F4C81]/10 px-3 py-1 text-xs font-semibold text-[#0F4C81] active:bg-[#0F4C81]/20"
+              className="inline-flex items-center gap-1 rounded-full bg-zinc-900 px-3 py-1 text-[11px] font-semibold text-white"
             >
-              <Plus className="h-3.5 w-3.5" />
-              新建任务
+              <Plus className="h-3 w-3" />
+              新建
             </button>
           </div>
         </div>
 
         {yesterdayCarryoverTasks.length > 0 && (
-          <div className="mt-2.5 flex items-center justify-between gap-2 rounded-2xl border border-sky-200 bg-sky-50/75 px-3 py-2 text-xs">
-            <span className="text-slate-700">
-              昨日还有 <strong className="text-[#0F4C81]">{yesterdayCarryoverTasks.length}</strong> 项未完成任务
+          <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl bg-zinc-50 px-3 py-2 text-xs">
+            <span className="text-zinc-600">
+              昨日还有 <strong className="text-zinc-900">{yesterdayCarryoverTasks.length}</strong> 项未完成
             </span>
             <button
               type="button"
               onClick={() => void handleCarryoverFromYesterday()}
-              className="shrink-0 rounded-full bg-[#0F4C81] px-2.5 py-1 text-[11px] font-semibold text-white"
+              className="shrink-0 rounded-full bg-zinc-900 px-2.5 py-0.5 text-[11px] font-semibold text-white"
             >
-              顺延到今天
+              顺延今天
             </button>
           </div>
         )}
 
         {showTemplates && (
-          <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-slate-50/70 p-2.5">
+          <div className="mt-2.5 grid grid-cols-2 gap-2 rounded-xl bg-zinc-50 p-2">
             {TASK_TEMPLATES.map((tpl) => (
               <button
                 key={tpl.id}
                 type="button"
                 onClick={() => void handleApplyTemplate(tpl.id)}
-                className="rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-left transition active:bg-sky-50"
+                className="rounded-lg border border-black/[0.05] bg-white px-2.5 py-2 text-left transition active:bg-zinc-100"
               >
-                <div className="text-xs font-bold text-[#0F4C81]">{tpl.label}</div>
-                <div className="mt-0.5 text-[10px] text-slate-500">
-                  一键追加 {tpl.items.length} 项今日任务
+                <div className="text-xs font-semibold text-zinc-900">{tpl.label}</div>
+                <div className="mt-0.5 text-[10px] text-zinc-400">
+                  导入 {tpl.items.length} 项任务
                 </div>
               </button>
             ))}
@@ -721,29 +621,28 @@ export function DashboardPage({
         )}
 
         {/* Subject filter */}
-        <div className="no-scrollbar mt-3 flex gap-1.5 overflow-x-auto pb-1">
+        <div className="no-scrollbar mt-2.5 flex gap-1.5 overflow-x-auto">
           <button
             type="button"
             onClick={() => setTaskFilter('all')}
-            className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
+            className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
               taskFilter === 'all'
-                ? 'bg-slate-800 text-white'
-                : 'bg-slate-100 text-slate-600'
+                ? 'bg-zinc-900 text-white'
+                : 'text-zinc-500 hover:bg-zinc-100'
             }`}
           >
-            全部 ({todayTasks.length})
+            全部 {todayTasks.length}
           </button>
           {enabledSubjects.map((s) => (
             <button
               key={s.id}
               type="button"
               onClick={() => setTaskFilter(s.id)}
-              className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
+              className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
                 taskFilter === s.id
-                  ? 'text-white'
-                  : 'bg-slate-100 text-slate-600'
+                  ? 'bg-[#0F4C81] text-white'
+                  : 'text-zinc-500 hover:bg-zinc-100'
               }`}
-              style={taskFilter === s.id ? { backgroundColor: s.color } : undefined}
             >
               {s.shortName}
             </button>
@@ -754,29 +653,28 @@ export function DashboardPage({
         {showAddTask && (
           <form
             onSubmit={handleAddTask}
-            className="mt-3 space-y-2.5 rounded-2xl border border-sky-100 bg-sky-50/60 p-3"
+            className="mt-3 space-y-2 rounded-xl border border-black/[0.06] bg-zinc-50 p-3"
           >
             <input
               type="text"
               value={newTaskTitle}
               onChange={(e) => setNewTaskTitle(e.target.value)}
-              placeholder="例如：高数刷 10 道微分方程 / 背 30 个英语二真题词"
-              className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-[#0F4C81]"
+              placeholder="输入任务，如：高数刷 10 道微分方程..."
+              className="w-full rounded-lg border border-black/[0.08] bg-white px-3 py-2 text-xs outline-none focus:border-zinc-900"
             />
             <div className="flex flex-wrap items-center gap-2">
               <select
                 value={newTaskSubjectId}
                 onChange={(e) => setNewTaskSubjectId(e.target.value)}
-                className="rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700"
+                className="rounded-lg border border-black/[0.08] bg-white px-2.5 py-1.5 text-xs text-zinc-700"
               >
                 {enabledSubjects.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {s.name}
+                    {s.shortName}
                   </option>
                 ))}
               </select>
-              <div className="flex items-center gap-1 text-xs text-slate-600">
-                <span>预计</span>
+              <div className="flex items-center gap-1 text-xs text-zinc-500">
                 <input
                   type="number"
                   min={10}
@@ -784,13 +682,13 @@ export function DashboardPage({
                   step={5}
                   value={newTaskMinutes}
                   onChange={(e) => setNewTaskMinutes(Number(e.target.value) || 30)}
-                  className="w-16 rounded-xl border border-slate-200 bg-white px-2 py-1 text-center text-xs"
+                  className="w-14 rounded-lg border border-black/[0.08] bg-white px-2 py-1 text-center text-xs text-zinc-800"
                 />
                 <span>分钟</span>
               </div>
               <button
                 type="submit"
-                className="ml-auto rounded-xl bg-[#0F4C81] px-4 py-1.5 text-xs font-semibold text-white"
+                className="ml-auto rounded-lg bg-zinc-900 px-3.5 py-1.5 text-xs font-semibold text-white"
               >
                 添加
               </button>
@@ -798,11 +696,11 @@ export function DashboardPage({
           </form>
         )}
 
-        {/* Task List */}
-        <div className="mt-3 space-y-2">
+        {/* Hairline Task List */}
+        <div className="mt-2 divide-y divide-zinc-100">
           {filteredTasks.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400">
-              今日暂无任务，点击右上角「新建任务」规划今天的学习吧
+            <div className="py-6 text-center text-xs text-zinc-400">
+              今日暂无任务，点右上角「新建」或「模板」快速安排
             </div>
           ) : (
             filteredTasks.map((task) => {
@@ -810,67 +708,118 @@ export function DashboardPage({
               return (
                 <div
                   key={task.id}
-                  className={`flex items-start gap-3 rounded-2xl border px-3 py-2.5 transition ${
-                    task.completed
-                      ? 'border-slate-100 bg-slate-50/70 opacity-70'
-                      : 'border-slate-200/80 bg-white'
+                  className={`flex items-start gap-2.5 py-2.5 transition ${
+                    task.completed ? 'opacity-50' : ''
                   }`}
                 >
                   <button
                     type="button"
                     onClick={() => handleToggleTask(task)}
-                    className="mt-0.5 shrink-0 text-[#0F4C81]"
+                    className="mt-0.5 shrink-0 text-zinc-400"
                     aria-label={task.completed ? '取消完成' : '标记完成'}
                   >
                     {task.completed ? (
-                      <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                      <CheckCircle2 className="h-[18px] w-[18px] text-[#0F4C81]" />
                     ) : (
-                      <Circle className="h-5 w-5 text-slate-300" />
+                      <Circle className="h-[18px] w-[18px] text-zinc-300" />
                     )}
                   </button>
                   <div className="min-w-0 flex-1">
                     <div
-                      className={`text-sm leading-snug ${
-                        task.completed ? 'text-slate-400 line-through' : 'text-slate-800'
+                      className={`text-[13px] leading-snug ${
+                        task.completed ? 'text-zinc-400 line-through' : 'text-zinc-800'
                       }`}
                     >
                       {task.title}
                     </div>
-                    <div className="mt-1 flex items-center gap-2 text-[11px] text-slate-400">
-                      {subj && (
-                        <span
-                          className="rounded-md px-1.5 py-0.5 font-medium text-white"
-                          style={{ backgroundColor: subj.color }}
-                        >
-                          {subj.shortName}
-                        </span>
-                      )}
-                      <span>预计 {task.estimatedMinutes} 分钟</span>
+                    <div className="mt-0.5 flex items-center gap-2 text-[10.5px] text-zinc-400">
+                      {subj && <span>{subj.shortName}</span>}
+                      <span>· {task.estimatedMinutes} 分钟</span>
                     </div>
                   </div>
                   {!task.completed && (
                     <button
                       type="button"
                       onClick={() => void handlePostponeToTomorrow(task.id)}
-                      className="shrink-0 rounded-lg p-1 text-slate-300 hover:text-[#0F4C81]"
+                      className="shrink-0 rounded-lg p-1 text-zinc-300 hover:text-zinc-700"
                       title="顺延到明天"
                       aria-label="顺延到明天"
                     >
-                      <CalendarPlus className="h-4 w-4" />
+                      <CalendarPlus className="h-3.5 w-3.5" />
                     </button>
                   )}
                   <button
                     type="button"
                     onClick={() => handleDeleteTask(task.id)}
-                    className="shrink-0 rounded-lg p-1 text-slate-300 hover:text-rose-500"
+                    className="shrink-0 rounded-lg p-1 text-zinc-300 hover:text-rose-500"
                     aria-label="删除任务"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
               );
             })
           )}
+        </div>
+      </section>
+
+      {/* Minimalist 12-Week Study Streak & Heatmap */}
+      <section className="apple-card rounded-2xl p-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Flame className="h-3.5 w-3.5 text-[#0F4C81]" />
+            <h2 className="text-xs font-semibold tracking-wide text-zinc-500">专注热力图</h2>
+          </div>
+          <div className="flex items-center gap-3 text-[11px] text-zinc-500 tabular-nums">
+            <span>
+              连续 <strong className="text-zinc-900">{streakStats.currentStreak}</strong> 天
+            </span>
+            <span>
+              累计 <strong className="text-zinc-900">{formatMinutes(streakStats.totalMinutes)}</strong>
+            </span>
+          </div>
+        </div>
+
+        <div className="mt-3 overflow-x-auto">
+          <div className="grid grid-cols-12 gap-1.5">
+            {heatmapCols.map((col, wIdx) => (
+              <div key={wIdx} className="grid grid-rows-7 gap-1.5">
+                {col.map((cell) => (
+                  <button
+                    key={cell.dateKey}
+                    type="button"
+                    onClick={() => setSelectedHeatmapCell(cell)}
+                    title={`${cell.dateKey}: ${cell.minutes} 分钟`}
+                    className={`aspect-square w-full rounded-[3px] transition ${
+                      HEATMAP_COLORS[cell.level]
+                    } ${
+                      selectedHeatmapCell?.dateKey === cell.dateKey
+                        ? 'ring-1.5 ring-zinc-900 ring-offset-1'
+                        : ''
+                    }`}
+                  />
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-2.5 flex items-center justify-between text-[10px] text-zinc-400">
+          <span>
+            {selectedHeatmapCell
+              ? `${selectedHeatmapCell.dateKey}：专注 ${formatMinutes(selectedHeatmapCell.minutes)}`
+              : `最长连续 ${streakStats.longestStreak} 天 · 活跃 ${streakStats.activeDays} 天`}
+          </span>
+          <div className="flex items-center gap-1">
+            <span>少</span>
+            {([0, 1, 2, 3, 4] as const).map((lv) => (
+              <span
+                key={lv}
+                className={`inline-block h-2 w-2 rounded-[2px] ${HEATMAP_COLORS[lv]}`}
+              />
+            ))}
+            <span>多</span>
+          </div>
         </div>
       </section>
     </div>
