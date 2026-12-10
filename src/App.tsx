@@ -10,7 +10,7 @@ import { ReviewPage } from './pages/ReviewPage';
 import { AiExplainPage } from './pages/AiExplainPage';
 import { AiTutorPage } from './pages/AiTutorPage';
 import { SettingsPage } from './pages/SettingsPage';
-import type { AiDraftPayload } from './types/models';
+import type { AiDraftPayload, ExplainDraftPayload } from './types/models';
 import { initNativeStatusBar, isNativePlatform } from './utils/nativeBridge';
 import {
   checkOtaUpdate,
@@ -25,6 +25,7 @@ export default function App() {
   const [initError, setInitError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
   const [pendingAiDraft, setPendingAiDraft] = useState<AiDraftPayload | null>(null);
+  const [pendingExplainDraft, setPendingExplainDraft] = useState<ExplainDraftPayload | null>(null);
   const [focusAiSettings, setFocusAiSettings] = useState(false);
   const [availableOta, setAvailableOta] = useState<OtaCheckResult | null>(null);
   const [applyingOta, setApplyingOta] = useState(false);
@@ -99,6 +100,11 @@ export default function App() {
   const handleAskAi = (draft: AiDraftPayload) => {
     setPendingAiDraft(draft);
     setActiveTab('ai');
+  };
+
+  const handleJumpToExplain = (draft: ExplainDraftPayload) => {
+    setPendingExplainDraft(draft);
+    setActiveTab('explain');
   };
 
   if (initError) {
@@ -217,6 +223,7 @@ export default function App() {
               mistakes={mistakes}
               flashcards={flashcards}
               onAskAi={handleAskAi}
+              onJumpToExplain={handleJumpToExplain}
             />
           )}
 
@@ -229,6 +236,8 @@ export default function App() {
               focusSessions={focusSessions}
               chatSessions={chatSessions}
               chatMessages={chatMessages}
+              pendingDraft={pendingExplainDraft}
+              onConsumeDraft={() => setPendingExplainDraft(null)}
               onOpenAiSettings={() => {
                 setFocusAiSettings(true);
                 setActiveTab('settings');
@@ -262,6 +271,7 @@ export default function App() {
               focusSessions={focusSessions}
               mistakes={mistakes}
               flashcards={flashcards}
+              chatMessages={chatMessages}
               focusAiSection={focusAiSettings}
               onClearFocusAiSection={() => setFocusAiSettings(false)}
             />
