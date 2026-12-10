@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
+import React from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import JSZip from 'jszip';
+import { MarkdownMath, normalizeMathMarkdown } from '../components/MarkdownMath';
 import {
   exportDatabaseBackup,
   importDatabaseBackup,
@@ -18,6 +21,13 @@ import {
   parseSseChunk,
   validateAiConfig,
 } from '../utils/aiClient';
+import {
+  deleteAiEndpoint,
+  getAiEndpointState,
+  patchActiveAiEndpoint,
+  switchActiveAiEndpoint,
+  upsertAiEndpoint,
+} from '../utils/aiEndpoints';
 import { extractDocxText, parseUploadedFile } from '../utils/fileParser';
 import { buildQuizOptions, loadHongbaoshuVocab } from '../utils/vocabLoader';
 import {
@@ -32,8 +42,22 @@ import {
 } from '../data/mechData';
 import { enqueueFlashcardForReview } from '../utils/reviewQueue';
 import { applyMirrorUrl, compareVersions } from '../utils/otaUpdater';
+import { formatConversationAsMarkdown, formatMistakesAsMarkdown } from '../utils/noteExport';
+import { computeRemainingSeconds } from '../utils/pomodoroStorage';
+import {
+  compressOversizedStoredImages,
+  computeStorageFootprint,
+  pruneChatImages,
+} from '../utils/storageCleaner';
 import { calculateNextSrs, formatReviewDueText } from '../utils/srs';
-import { computeSubjectMasteryPercent, getDaysUntilExam } from '../utils/stats';
+import {
+  computeStudyHeatmap,
+  computeStudyStreak,
+  computeSubjectMasteryPercent,
+  formatBytes,
+  getDaysUntilExam,
+  getShiftedDateKey,
+} from '../utils/stats';
 
 describe('SRS 艾宾浩斯间隔重复调度', () => {
   const baseNow = 1_700_000_000_000;
@@ -526,5 +550,378 @@ describe('机械原理与机械设计 65 张知识点记忆卡 & 按需入队抽
     expect(mirrored).toBe(
       'https://gh-proxy.com/https://github.com/z2976636392-hash/selfproving/releases/download/ota-latest/dist.zip',
     );
+  });
+
+  it('机械原理/机械设计 65 卡与数二 45 卡全部通过 MarkdownMath 无错渲染且块公式正确升格为 katex-display', () => {
+    const stripKatexSpans = (html: string): string => {
+      let out = '';
+      let i = 0;
+      while (i < html.length) {
+        if (
+          html.startsWith('<span class="katex"', i) ||
+          html.startsWith('<span class="katex-display"', i)
+        ) {
+          const isDisplay = html.startsWith('<span class="katex-display"', i);
+          let depth = 0;
+          let j = i;
+          while (j < html.length) {
+            if (html.startsWith('<span', j)) {
+              depth++;
+              j += 5;
+            } else if (html.startsWith('</span>', j)) {
+              depth--;
+              j += 7;
+              if (depth === 0) break;
+            } else {
+              j++;
+            }
+          }
+          out += isDisplay ? ' [DISPLAY] ' : ' [INLINE] ';
+          i = j;
+        } else {
+          out += html[i++];
+        }
+      }
+      return out;
+    };
+
+    // normalizeMathMarkdown keeps fenced code blocks untouched
+    const withCode = '```tex\n$$a+b$$\n```\n\n$$c+d$$';
+    const norm = normalizeMathMarkdown(withCode);
+    expect(norm).toContain('```tex\n$$a+b$$\n```');
+    expect(norm).toContain('$$\nc+d\n$$');
+
+    for (const card of MECH_CARDS) {
+      const html = renderToStaticMarkup(
+        React.createElement(MarkdownMath, { content: card.content }),
+      );
+      expect(html, `KaTeX error in ${card.id}`).not.toContain('katex-error');
+      expect(html, `Literal <br> in ${card.id}`).not.toContain('&lt;br');
+      expect(html, `Unintended <pre> in ${card.id}`).not.toContain('<pre>');
+
+      const stripped = stripKatexSpans(html);
+      const plainText = stripped.replace(/<[^>]+>/g, '');
+      expect(plainText, `Unparsed $ in ${card.id}`).not.toContain('$');
+      expect(plainText, `Unparsed ** in ${card.id}`).not.toContain('**');
+
+      const expectedDisplay = (card.content.match(/\$\$[\s\S]*?\$\$/g) || []).length;
+      const actualDisplay = (stripped.match(/\[DISPLAY\]/g) || []).length;
+      expect(actualDisplay, `Display math mismatch in ${card.id}`).toBe(expectedDisplay);
+    }
+
+    for (const formula of MATH2_FORMULAS) {
+      const html = renderToStaticMarkup(
+        React.createElement(MarkdownMath, { content: formula.formula }),
+      );
+      expect(html, `KaTeX error in ${formula.id}`).not.toContain('katex-error');
+
+      const stripped = stripKatexSpans(html);
+      const plainText = stripped.replace(/<[^>]+>/g, '');
+      expect(plainText, `Unparsed $ in ${formula.id}`).not.toContain('$');
+
+      const expectedDisplay = (formula.formula.match(/\$\$[\s\S]*?\$\$/g) || []).length;
+      const actualDisplay = (stripped.match(/\[DISPLAY\]/g) || []).length;
+      expect(actualDisplay, `Display math mismatch in ${formula.id}`).toBe(expectedDisplay);
+    }
+  });
+
+  it('AI 助教输出的 \\(...\\)、行内/多行 \\[...\\]、粗体包公式与裸 aligned 环境全部无错渲染', () => {
+    const aiReply = [
+      '【分步推导】',
+      '设 \\[ I=\\int \\frac{x\\ln\\left(x+\\sqrt{1+x^2}\\right)}{\\sqrt{1+x^2}}\\,dx. \\]',
+      '令 \\[ u=\\ln\\left(x+\\sqrt{1+x^2}\\right), \\qquad dv=\\frac{x}{\\sqrt{1+x^2}}dx. \\]',
+      '由分部积分公式 \\[ \\int u\\,dv=uv-\\int v\\,du, \\] 得 \\[ I=\\sqrt{1+x^2}\\ln\\left(x+\\sqrt{1+x^2}\\right)-\\int \\sqrt{1+x^2}\\cdot \\frac{dx}{\\sqrt{1+x^2}}. \\]',
+      '**所以 \\[ \\boxed{ \\int \\frac{x\\ln\\left(x+\\sqrt{1+x^2}\\right)}{\\sqrt{1+x^2}}\\,dx = \\sqrt{1+x^2}\\ln\\left(x+\\sqrt{1+x^2}\\right)-x+C } \\]** 其中 \\(C\\) 为任意常数。',
+      '',
+      '1. 分部积分的关键选择：\\[ dv=\\frac{x}{\\sqrt{1+x^2}}dx \\] 因为 \\[ \\int \\frac{x}{\\sqrt{1+x^2}}dx=\\sqrt{1+x^2}+C. \\]',
+      '2. 对数函数求导：\\(\\left[\\ln(x+\\sqrt{1+x^2})\\right]\' = \\frac{1}{\\sqrt{1+x^2}}\\)。',
+      '',
+      '\\begin{aligned} a &= b + c \\\\ d &= e + f \\end{aligned}',
+      '',
+      '```tex',
+      '\\[ keep_in_code_block \\] and \\(x\\)',
+      '```',
+    ].join('\n');
+
+    const html = renderToStaticMarkup(
+      React.createElement(MarkdownMath, { content: aiReply }),
+    );
+    expect(html).not.toContain('katex-error');
+    // Code block must stay intact
+    expect(html).toContain('\\[ keep_in_code_block \\]');
+    // Remove code block and KaTeX spans to verify zero raw LaTeX leakage in prose
+    const withoutCode = html.replace(/<pre>[\s\S]*?<\/pre>/g, '');
+    const withoutKatex = withoutCode
+      .replace(/<span class="katex-display">[\s\S]*?<\/span><\/span><\/span>/g, '')
+      .replace(/<span class="katex">[\s\S]*?<\/span><\/span>/g, '');
+    expect(withoutKatex).not.toContain('\\frac');
+    expect(withoutKatex).not.toContain('\\sqrt');
+    expect(withoutKatex).not.toContain('\\boxed');
+    expect(withoutKatex).not.toContain('(C)');
+    expect(withoutKatex).not.toContain('**');
+    // Must render both display equations and inline equations
+    expect((html.match(/class="katex-display"/g) || []).length).toBeGreaterThanOrEqual(8);
+    expect((html.match(/class="katex"/g) || []).length).toBeGreaterThanOrEqual(10);
+  });
+});
+
+describe('多 API 端口共存、独立模型缓存与自由切换', () => {
+  it('旧版单端口配置自动无损迁移，并支持新增多端口、独立模型缓存、切换与删除', () => {
+    const legacyConfig = {
+      baseUrl: 'https://api1.feiyuapi.top',
+      apiKey: 'sk-feiyu-1',
+      model: 'gpt-6.2-sol',
+      temperature: 0.4,
+      includeProgressContext: true,
+      reasoningEffort: 'low' as const,
+      availableModels: ['gpt-6.2-sol', 'gemini-2.5-pro'],
+    };
+
+    const migrated = getAiEndpointState(legacyConfig);
+    expect(migrated.endpoints.length).toBe(1);
+    expect(migrated.activeEndpoint?.name).toBe('api1.feiyuapi.top');
+    expect(migrated.activeEndpoint?.model).toBe('gpt-6.2-sol');
+
+    // Add second endpoint
+    const added = upsertAiEndpoint(legacyConfig, {
+      name: 'DeepSeek 官方',
+      baseUrl: 'https://api.deepseek.com/v1',
+      apiKey: 'sk-ds-2',
+      model: 'deepseek-reasoner',
+      availableModels: ['deepseek-chat', 'deepseek-reasoner'],
+    });
+    expect(added.nextConfig.endpoints?.length).toBe(2);
+    expect(added.nextConfig.baseUrl).toBe('https://api.deepseek.com/v1');
+    expect(added.nextConfig.model).toBe('deepseek-reasoner');
+    expect(added.nextConfig.availableModels).toEqual([
+      'deepseek-chat',
+      'deepseek-reasoner',
+    ]);
+
+    // Switch back to first endpoint -> restores first endpoint's URL, Key, model & model list
+    const firstId = added.nextConfig.endpoints![0].id;
+    const switchedBack = switchActiveAiEndpoint(added.nextConfig, firstId);
+    expect(switchedBack.baseUrl).toBe('https://api1.feiyuapi.top');
+    expect(switchedBack.apiKey).toBe('sk-feiyu-1');
+    expect(switchedBack.model).toBe('gpt-6.2-sol');
+    expect(switchedBack.availableModels).toEqual(['gpt-6.2-sol', 'gemini-2.5-pro']);
+
+    // Patching model on active endpoint does not clobber the other endpoint
+    const patched = patchActiveAiEndpoint(switchedBack, {
+      model: 'gemini-2.5-pro',
+      reasoningEffort: 'high',
+    });
+    expect(patched.model).toBe('gemini-2.5-pro');
+    expect(patched.reasoningEffort).toBe('high');
+    expect(patched.endpoints?.[1].model).toBe('deepseek-reasoner');
+
+    // Deleting active endpoint falls back cleanly to remaining endpoint
+    const afterDelete = deleteAiEndpoint(patched, firstId);
+    expect(afterDelete.endpoints?.length).toBe(1);
+    expect(afterDelete.baseUrl).toBe('https://api.deepseek.com/v1');
+    expect(afterDelete.model).toBe('deepseek-reasoner');
+  });
+});
+
+describe('专注热力图、防锁屏计时、笔记导出、流式增强与图片瘦身', () => {
+  it('准确计算连续打卡天数、12 周热力图强度与防锁屏剩余秒数', () => {
+    const refNow = new Date(2026, 11, 10, 12, 0, 0); // 2026-12-10
+    const d0 = getShiftedDateKey(0, refNow);
+    const d1 = getShiftedDateKey(-1, refNow);
+    const d2 = getShiftedDateKey(-2, refNow);
+    const d5 = getShiftedDateKey(-5, refNow);
+
+    const sessions = [
+      { id: 'f1', subjectId: 'math2', durationMinutes: 90, dateKey: d0, completedAt: 1 },
+      { id: 'f2', subjectId: 'english2', durationMinutes: 160, dateKey: d1, completedAt: 2 },
+      { id: 'f3', subjectId: 'mech-design', durationMinutes: 45, dateKey: d2, completedAt: 3 },
+      { id: 'f4', subjectId: 'math2', durationMinutes: 30, dateKey: d5, completedAt: 4 },
+    ];
+
+    const streak = computeStudyStreak(sessions, refNow);
+    expect(streak.currentStreak).toBe(3);
+    expect(streak.longestStreak).toBe(3);
+    expect(streak.activeDays).toBe(4);
+    expect(streak.totalMinutes).toBe(325);
+
+    const heatmap = computeStudyHeatmap(sessions, 12, refNow);
+    expect(heatmap.length).toBe(12);
+    expect(heatmap.every((col) => col.length === 7)).toBe(true);
+    const allCells = heatmap.flat();
+    expect(allCells.find((c) => c.dateKey === d1)?.level).toBe(3); // 160m -> level 3
+
+    // Timestamp-based countdown across 15 minutes of screen lock
+    const startTs = 1_700_000_000_000;
+    const state = {
+      isRunning: true,
+      endAt: startTs + 45 * 60 * 1000,
+      pausedRemainingSeconds: 45 * 60,
+    };
+    expect(computeRemainingSeconds(state, startTs + 15 * 60 * 1000)).toBe(30 * 60);
+    expect(computeRemainingSeconds(state, startTs + 46 * 60 * 1000)).toBe(0);
+  });
+
+  it('SSE 流式解析兼容数组 content 分片与 message 回退格式，并能导出标准 Markdown 笔记', () => {
+    const sse = [
+      'data: {"choices":[{"delta":{"content":[{"text":"分步"},{"text":"推导"}]}}]}',
+      'data: {"choices":[{"message":{"content":"结论：$F=ma$"}}]}',
+      'data: [DONE]',
+      '',
+    ].join('\n');
+    const parsed = parseSseChunk(sse);
+    expect(parsed.deltas).toEqual(['分步推导', '结论：$F=ma$']);
+    expect(parsed.done).toBe(true);
+
+    const md = formatConversationAsMarkdown({
+      title: '定积分换元技巧',
+      sectionLabel: 'AI 讲解 · 数学二',
+      messages: [
+        {
+          id: 'm1',
+          sessionId: 's1',
+          role: 'user',
+          content: '为什么这里令 $x = \\tan t$？',
+          createdAt: 1_700_000_000_000,
+        },
+        {
+          id: 'm2',
+          sessionId: 's1',
+          role: 'assistant',
+          content: '因为 $1+\\tan^2 t = \\sec^2 t$。',
+          createdAt: 1_700_000_005_000,
+        },
+      ],
+    });
+    expect(md).toContain('# 定积分换元技巧');
+    expect(md).toContain('## 1. 我的提问');
+    expect(md).toContain('1+\\tan^2 t = \\sec^2 t');
+
+    const mMd = formatMistakesAsMarkdown({
+      mistakes: [
+        {
+          id: 'mk1',
+          subjectId: 'math2',
+          title: '漏加积分常数 C',
+          questionText: '$$\\int dx = x$$',
+          answerNote: '不定积分必须加 $+C$',
+          errorReason: '计算失误',
+          intervalDays: 1,
+          easeFactor: 2.5,
+          repetitions: 1,
+          nextReviewAt: 1,
+          createdAt: 1,
+        },
+      ],
+      subjects: [
+        {
+          id: 'math2',
+          name: '数学二',
+          shortName: '数二',
+          subtitle: '',
+          color: '#0F4C81',
+          targetScore: 125,
+          enabled: true,
+          order: 1,
+        },
+      ],
+      filterLabel: '数二 · 计算失误',
+    });
+    expect(mMd).toContain('漏加积分常数 C');
+    expect(mMd).toContain('计算失误');
+  });
+
+  it('精准统计存储占用、清理 30 天前对话图（保留错题图与文字）并支持大图瘦身压缩', async () => {
+    const testDb = new KaoyanDatabase(`test-cleaner-${Date.now()}`);
+    await initializeDatabase(testDb);
+
+    const now = 1_700_000_000_000;
+    const oldTs = now - 40 * 24 * 60 * 60 * 1000;
+    const bigUrl = 'data:image/jpeg;base64,' + 'A'.repeat(2000);
+    const oldChatUrl = 'data:image/jpeg;base64,' + 'B'.repeat(1500);
+    const recentChatUrl = 'data:image/jpeg;base64,' + 'C'.repeat(600);
+
+    await testDb.mistakes.add({
+      id: 'mk-img-1',
+      subjectId: 'mech-design',
+      title: '斜齿轮受力图',
+      questionText: '右旋主动轮',
+      answerNote: '右手定则',
+      imageDataUrl: bigUrl,
+      errorReason: '概念不清',
+      intervalDays: 0,
+      easeFactor: 2.5,
+      repetitions: 0,
+      nextReviewAt: now,
+      createdAt: oldTs,
+    });
+
+    await testDb.chatMessages.bulkAdd([
+      {
+        id: 'cm-old',
+        sessionId: 's1',
+        role: 'user',
+        content: '40天前的问答题',
+        imageDataUrl: oldChatUrl,
+        createdAt: oldTs,
+      },
+      {
+        id: 'cm-new',
+        sessionId: 's1',
+        role: 'user',
+        content: '今天的问答题',
+        attachments: [
+          {
+            id: 'att1',
+            name: 'today.jpg',
+            mimeType: 'image/jpeg',
+            size: 600,
+            kind: 'image',
+            dataUrl: recentChatUrl,
+          },
+        ],
+        createdAt: now - 3600 * 1000,
+      },
+    ]);
+
+    const mistakes = await testDb.mistakes.toArray();
+    const chatMsgs = await testDb.chatMessages.toArray();
+    const fp = computeStorageFootprint({
+      mistakes,
+      chatMessages: chatMsgs,
+      now,
+      olderThanDays: 30,
+      oversizedThresholdBytes: 1000,
+    });
+    expect(fp.mistakeImageCount).toBe(1);
+    expect(fp.chatImageCount).toBe(2);
+    expect(fp.oldChatImageCount).toBe(1);
+    expect(fp.oversizedImageCount).toBe(2);
+    expect(formatBytes(fp.totalBytes)).toContain('KB');
+
+    // Prune >30d chat images: clears oldChatUrl, preserves recentChatUrl, text & mistake image
+    const pruned = await pruneChatImages(testDb, { olderThanDays: 30, now });
+    expect(pruned.updatedMessages).toBe(1);
+    expect(pruned.freedBytes).toBeGreaterThan(1400);
+
+    const oldAfter = await testDb.chatMessages.get('cm-old');
+    expect(oldAfter?.imageDataUrl).toBeUndefined();
+    expect(oldAfter?.content).toBe('40天前的问答题');
+    const newAfter = await testDb.chatMessages.get('cm-new');
+    expect(newAfter?.attachments?.[0].dataUrl).toBe(recentChatUrl);
+    const mistakeAfter = await testDb.mistakes.get('mk-img-1');
+    expect(mistakeAfter?.imageDataUrl).toBe(bigUrl);
+
+    // Compress oversized images (> 1000B)
+    const compressed = await compressOversizedStoredImages(
+      testDb,
+      async () => 'data:image/jpeg;base64,SMALL',
+      { thresholdBytes: 1000 },
+    );
+    expect(compressed.compressedCount).toBe(1);
+    expect(compressed.savedBytes).toBeGreaterThan(1900);
+    const mistakeCompressed = await testDb.mistakes.get('mk-img-1');
+    expect(mistakeCompressed?.imageDataUrl).toBe('data:image/jpeg;base64,SMALL');
+
+    await testDb.delete();
   });
 });
