@@ -1,8 +1,8 @@
 # selfproving 项目记忆档案（新对话快速接手指南）
 
 > 本文档保存在项目根目录 `d:\1\PROJECT_MEMORY.md`，新开对话时先阅读此文件即可 100% 恢复全部背景、偏好、最新进度与已踩坑记录，不会失忆。
->
-> **最后更新**：2026-12-10 18:29
+>每完成一次关键修改  记入到PROJECT_MEMORY.md里面
+> **最后更新**：2026-12-10 18:47
 
 ## 1. 用户与产品核心设定
 - **应用名称**：`selfproving`（包名 `com.xjtu.kaoyan.mech`）
@@ -16,13 +16,14 @@
 ## 2. 本机环境与构建约束
 - **操作系统**：Windows（PowerShell 5.1 默认禁止 `.ps1` 脚本，所有命令必须用 `npm.cmd` / `npx.cmd`）。
 - **已装工具**：Node.js v26、Python 3.13（含 `PIL` / `cv2` / `numpy` / `playwright`，Playwright 需用 `channel="msedge"` 启动本机 Edge）、`ffmpeg` / `ffprobe`、**Git (MinGit v2.56) + GitHub CLI `gh` v2.106**（已登录 `z2976636392-hash` 并配置好 `gh auth setup-git`，`d:\1` 已绑定远端 `origin/main`）；未装本地 Android SDK / Android Studio。
+  - **网络代理注意**：本机 Windows Internet Settings 开启了系统代理 `http://127.0.0.1:65532`，`git` / `gh` 直连 GitHub 可能遇到 `Connection was reset`，执行推送或查询时需附带 `-c http.proxy=http://127.0.0.1:65532 -c https.proxy=http://127.0.0.1:65532`（或设置 `$env:HTTPS_PROXY`）。
 - **打包与发布路径**：本地 `d:\1` 改完通过 `npm.cmd run test && npm.cmd run build` 后，直接一条 `git add -A && git commit && git push origin main` 一次性推送至 GitHub 仓库 `z2976636392-hash/selfproving`，触发 `.github/workflows/build-apk.yml` 云端构建（`.gitignore` 已屏蔽 `*.mp4`、`android/`、`node_modules/`、`dist/`）：
   - `publish-ota`：约 25–30 秒自动执行 `npm ci && npm run build`，打包 `dist.zip` + 带小写 SHA-256 `checksum` 的 `version.json` 发布到滚动 Release `ota-latest`。
   - `build-apk`：自动执行 `npx cap add android && npx cap sync android && ./gradlew assembleDebug` 产出 `selfproving-debug.apk`（若偶发 Maven Central `429 Too Many Requests` 限流不影响 `publish-ota`，重跑即可）。
-- **更新方式**：手机已安装带 `@capgo/capacitor-updater` 的底座 APK（`v1.0.8`），并已通过 `publish-ota` 推送最新公式修复热更新包。以后改动前端代码只需上传修改的 `src/`（如改了依赖需同步上传 `package.json` + `package-lock.json`）到 GitHub，手机内点击「立即热更」即可免重装 APK 升级。
+- **更新方式**：手机已安装带 `@capgo/capacitor-updater` 的底座 APK（`v1.0.8`），并已通过 `publish-ota` 推送最新考纲极简杂志风重构热更新包（`f96a42a`）。以后改动前端代码只需上传修改的 `src/`（如改了依赖需同步上传 `package.json` + `package-lock.json`）到 GitHub，手机内点击「立即热更」即可免重装 APK 升级。
 
 ## 3. 五大底部栏目与核心功能（苹果极简杂志风全局布局）
-> 2026-12-10 全局 UI 重构：采用暖石背景 `#F6F6F3` + 极细边框纯白卡片（`.apple-card`）+ 克制黑白/`#0F4C81` 单色视觉系统；底栏由 6 个精简为 **5 个主入口**（`今日 / 考纲 / AI / 复习 / 我的`，`src/components/BottomNav.tsx`），去掉冗余顶栏嵌套。
+> 2026-12-10 全局 UI 重构：采用暖石背景 `#F6F6F3` + 极细边框纯白卡片（`.apple-card`）+ 克制黑白/`#0F4C81` 单色视觉系统；底栏由 6 个精简为 **5 个主入口**（`今日 / 考纲 / AI / 复习 / 我的`，`src/components/BottomNav.tsx`），去掉冗余顶栏嵌套。2026-12-10 18:40 已进一步把**考纲页及四大子模块**（`SubjectsPage.tsx`、`Math2Studio.tsx`、`MechStudio.tsx`、`VocabTrainer.tsx`、`JournalReader.tsx` 目录页）全部移除渐变大横幅，统一为 `.apple-card` 紧凑进度头、一体化分组章节白卡、极简圆点语义评分按钮，并限定「加章节」仅在考纲章节视图显示。
 
 1. **今日**（`src/pages/DashboardPage.tsx`）：杂志风倒计时报头、极简专注条、外刊/红宝书首页直达胶囊、基于系统时间戳的防锁屏/切后台番茄计时器（`src/utils/pomodoroStorage.ts`）、今日任务清单（含模板导入与跨天顺延）、12 周专注热力图与连续打卡统计。
 2. **考纲**（`src/pages/SubjectsPage.tsx`）：两行紧凑顶栏切换学科与子栏目，大幅压缩无效高度：
@@ -36,7 +37,7 @@
    - 顶栏集成 **`[拍题讲解 | 学科助教]`** 双模切换，保留常驻顶栏、浮层下拉与「回到底部」悬浮按钮，顶部集成端口/模型/思考强度切换（`src/components/AiModelControls.tsx`）、整段/单条 Markdown 笔记导出、单条重答、多模态拍题/文档本地解析、错因微调与本地进度摘要联动。
 4. **复习**（`src/pages/ReviewPage.tsx`）：错题本（拍照/选图压缩存本地、错因筛选、导出 `.md`、点**「讲解变式」**直接带图跳入 AI 讲解举一反三，或点「AI 助教」）+ **按需入队抽背本**（`src/utils/reviewQueue.ts`）。
    - **重要设计约定**：抽背本初始保持 0 条（不预填未学卡片制造 `99+` 焦虑）；只有用户在数二/机械/红宝书/外刊标为「没记住 / 模糊 / 收藏」、在 AI 聊天点「存为卡片」或手动新建卡片时才进入抽背本按艾宾浩斯曲线提醒。
-5. **我的**（`src/pages/SettingsPage.tsx`）：近 7 天专注统计、**AI 多端口接口配置**（`src/utils/aiEndpoints.ts`）、云端热更新（OTA）控制面板、考研目标与科目管理、全量 JSON 备份恢复、**图片体积监控与瘦身工具**（`src/utils/storageCleaner.ts`）。
+5. **我的**（`src/pages/SettingsPage.tsx` + `src/components/settings/`）：采用 iOS 设置分组列表 + 独立子页面架构，首页仅保留极简个人报头、近 7 天专注投入柱状图与 2 组 4 项入口菜单（右侧带实时状态/版本/体积摘要），点入各自独立子页面（带返回栏）管理 **AI 多端口接口**（`AiConfigPanel.tsx`，保留 `focusAiSection` 自动直达）、**考研目标与科目**（`GoalSubjectsPanel.tsx`）、**云端热更新 OTA**（`OtaUpdatePanel.tsx`）与 **JSON 备份/图片瘦身**（`BackupStoragePanel.tsx`）。
 
 ## 4. 已解决的关键技术坑（切勿回退）
 - **KaTeX 版本必须锁定 `^0.16.47`**（`package.json`）：`rehype-katex@7.0.1` 依赖 `katex@^0.16.0`（输出 `.base` / `.strut`）；若升到 `katex@0.19.x` 会把 CSS 类名改为 `.katex-base` / `.katex-strut`，导致全应用公式样式错配失效。目前已统一去重为单一 `katex@0.16.47`。
