@@ -42,6 +42,15 @@ interface JournalReaderProps {
   onAskAi: (draft: AiDraftPayload) => void;
 }
 
+const STOPWORDS = new Set([
+  'that', 'this', 'with', 'from', 'into', 'onto', 'upon', 'over', 'under',
+  'than', 'then', 'when', 'where', 'which', 'what', 'whom', 'whose', 'while',
+  'their', 'there', 'these', 'those', 'they', 'them', 'some', 'more', 'most',
+  'less', 'only', 'just', 'even', 'also', 'such', 'many', 'much', 'each',
+  'every', 'both', 'been', 'have', 'were', 'will', 'would', 'could', 'should',
+  'make', 'made', 'part', 'days', 'week', 'year', 'time', 'work', 'life',
+]);
+
 const STATUS_META: Record<
   JournalReadStatus,
   { label: string; badgeCls: string; next: JournalReadStatus }
@@ -76,10 +85,10 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
   const [examTypeFilter, setExamTypeFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Reader interactive states
+  // Standalone full-screen reader states
+  const [readerTab, setReaderTab] = useState<'article' | 'vocab' | 'sentences' | 'tips'>('article');
   const [fontSize, setFontSize] = useState<'sm' | 'md' | 'lg'>('md');
   const [blindReadMode, setBlindReadMode] = useState(false);
-  const [detailTab, setDetailTab] = useState<'vocab' | 'sentences' | 'tips'>('vocab');
   const [revealedTranslations, setRevealedTranslations] = useState<Record<number, boolean>>({});
   const [wordLookup, setWordLookup] = useState<{
     result: WordLookupResult;
@@ -136,7 +145,22 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
     setNoteDraft(progressMap.get(activePassage.id)?.note ?? '');
     setRevealedTranslations({});
     setWordLookup(null);
+    setReaderTab('article');
   }, [activePassage?.id]);
+
+  const highlightedTerms = useMemo(() => {
+    if (!activePassage) return new Set<string>();
+    const set = new Set<string>();
+    for (const v of activePassage.vocab) {
+      const parts = v.term.toLowerCase().split(/[\s/()]+/);
+      for (const tok of parts) {
+        if (tok.length >= 4 && !STOPWORDS.has(tok) && /^[a-z-]+$/.test(tok)) {
+          set.add(tok);
+        }
+      }
+    }
+    return set;
+  }, [activePassage]);
 
   const filteredPassages = useMemo(() => {
     if (!dataset) return [];
@@ -228,19 +252,13 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
     const tokens = paragraph.split(/(\s+)/);
     const sizeCls =
       fontSize === 'sm'
-        ? 'text-[13px] leading-[1.75]'
+        ? 'text-[14px] leading-[1.8]'
         : fontSize === 'lg'
-          ? 'text-[16px] leading-[1.9]'
-          : 'text-[14.5px] leading-[1.82]';
-
-    const highlightedTerms = new Set(
-      (activePassage?.vocab ?? [])
-        .flatMap((v) => v.term.toLowerCase().split(/[\s/()]+/))
-        .filter((t) => t.length >= 4),
-    );
+          ? 'text-[17.5px] leading-[1.95]'
+          : 'text-[15.5px] leading-[1.86]';
 
     return (
-      <div key={paraIdx} className="space-y-1.5">
+      <div key={paraIdx} className="space-y-2">
         <p className={`${sizeCls} font-serif text-slate-800`}>
           {tokens.map((tok, i) => {
             if (/^\s+$/.test(tok)) return <Fragment key={i}>{tok}</Fragment>;
@@ -256,7 +274,7 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
                   isActiveWord
                     ? 'bg-teal-600 text-white'
                     : isKeyTerm
-                      ? 'underline decoration-teal-400/80 decoration-dotted underline-offset-4 hover:bg-teal-50'
+                      ? 'underline decoration-teal-500/70 decoration-dotted underline-offset-4 hover:bg-teal-50'
                       : 'hover:bg-teal-50/70'
                 }`}
               >
@@ -266,7 +284,7 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
           })}
         </p>
         <div className="flex items-center justify-between text-[10px] text-slate-400">
-          <span>第 {paraIdx + 1} 段 · 点击任意单词查词</span>
+          <span>第 {paraIdx + 1} 段 · 轻点单词查释义</span>
           <button
             type="button"
             onClick={() =>
@@ -275,7 +293,7 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
                 prompt: `请用考研英语二精读风格帮我解析外刊《${activePassage?.title}》第 ${paraIdx + 1} 段：\n1. 标出长难句的主干与修饰拆解；\n2. 给出地道中文译文与核心词汇搭配；\n3. 根据本段出 1 道仿真英二阅读理解单选题（附干扰项分析）。\n\n原文：\n${paragraph}`,
               })
             }
-            className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 font-semibold text-teal-700"
+            className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-0.5 font-semibold text-teal-700"
           >
             <Bot className="h-3 w-3" />
             AI 精讲/出题
@@ -302,7 +320,7 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
     );
   }
 
-  // ===== PASSAGE DETAIL READER VIEW =====
+  // ===== STANDALONE FULL-SCREEN READER VIEW =====
   if (activePassage) {
     const prog = progressMap.get(activePassage.id);
     const currentStatus: JournalReadStatus = prog?.status ?? 'unread';
@@ -316,250 +334,77 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
         : null;
 
     return (
-      <div className="space-y-3">
-        {/* Top Navigation Bar */}
-        <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white px-3 py-2 shadow-2xs">
-          <button
-            type="button"
-            onClick={() => setActivePassageId(null)}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-slate-700"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            目录
-          </button>
-          <div className="flex items-center gap-1.5">
+      <div className="fixed inset-0 z-50 mx-auto flex w-full max-w-md flex-col bg-[#FAF9F5] shadow-2xl safe-top safe-bottom">
+        {/* Clean Standalone Reader Top Bar */}
+        <header className="shrink-0 space-y-2 border-b border-slate-200/80 bg-white/95 px-3.5 py-2.5 backdrop-blur-md">
+          <div className="flex items-center justify-between gap-2">
             <button
               type="button"
-              onClick={() => setBlindReadMode((v) => !v)}
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                blindReadMode
-                  ? 'bg-slate-800 text-white'
-                  : 'bg-slate-100 text-slate-600'
-              }`}
-              title="隐藏文内词汇下划线和辅助解析，模拟真题裸读"
+              onClick={() => {
+                setWordLookup(null);
+                setActivePassageId(null);
+              }}
+              className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 active:bg-slate-200"
             >
-              {blindReadMode ? (
-                <EyeOff className="h-3 w-3" />
-              ) : (
-                <Eye className="h-3 w-3" />
-              )}
-              {blindReadMode ? '考场裸读' : '辅助标注'}
+              <ArrowLeft className="h-3.5 w-3.5" />
+              返回
             </button>
-            <button
-              type="button"
-              onClick={() =>
-                void updatePassageProgress(activePassage.id, {
-                  starred: !isStarred,
-                })
-              }
-              className={`rounded-full p-1.5 ${
-                isStarred ? 'text-amber-500' : 'text-slate-300'
-              }`}
-              aria-label="收藏外刊"
-            >
-              <Star className={`h-4 w-4 ${isStarred ? 'fill-amber-400' : ''}`} />
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                void updatePassageProgress(activePassage.id, {
-                  status: statusMeta.next,
-                })
-              }
-              className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${statusMeta.badgeCls}`}
-            >
-              {statusMeta.label}
-            </button>
-          </div>
-        </div>
 
-        {toastMsg && (
-          <div className="rounded-xl bg-slate-800 px-3 py-1.5 text-center text-xs text-white">
-            {toastMsg}
-          </div>
-        )}
-
-        {/* Passage Article Body Card */}
-        <article className="space-y-3 rounded-3xl border border-slate-200/80 bg-white p-4 shadow-2xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                <span className="rounded-md bg-teal-600 px-1.5 py-0.5 font-bold text-white">
-                  P{String(activePassage.index).padStart(2, '0')}
-                </span>
-                <span className="rounded-md bg-teal-50 px-1.5 py-0.5 font-semibold text-teal-700">
-                  {activePassage.topic}
-                </span>
-                <span className="rounded-md bg-slate-100 px-1.5 py-0.5 text-slate-600">
-                  {activePassage.examType}
-                </span>
-                <span className="text-slate-400">
-                  {activePassage.wordCount} 词 · {activePassage.difficulty}
-                </span>
+            <div className="min-w-0 flex-1 text-center">
+              <div className="truncate text-xs font-bold text-slate-800">
+                P{String(activePassage.index).padStart(2, '0')} · {activePassage.title}
               </div>
-              <h2 className="mt-1.5 font-serif text-base font-bold leading-snug text-slate-900">
-                {activePassage.title}
-              </h2>
-              <div className="mt-0.5 text-[11px] text-slate-400">
-                {activePassage.style}
+              <div className="text-[10px] text-slate-400">
+                {activePassage.topic} · {activePassage.wordCount} 词 · {activePassage.difficulty}
               </div>
             </div>
 
-            <div className="flex shrink-0 items-center gap-0.5 rounded-xl bg-slate-100 p-0.5 text-[10px]">
-              {(
-                [
-                  { id: 'sm', label: '小' },
-                  { id: 'md', label: '中' },
-                  { id: 'lg', label: '大' },
-                ] as const
-              ).map((sz) => (
-                <button
-                  key={sz.id}
-                  type="button"
-                  onClick={() => setFontSize(sz.id)}
-                  className={`rounded-lg px-2 py-1 font-semibold ${
-                    fontSize === sz.id
-                      ? 'bg-white text-teal-700 shadow-2xs'
-                      : 'text-slate-500'
-                  }`}
-                >
-                  {sz.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            {activePassage.paragraphs.map((para, idx) =>
-              renderInteractiveParagraph(para, idx),
-            )}
-          </div>
-        </article>
-
-        {/* Inline Tap-to-Lookup Dictionary Popover Card */}
-        {wordLookup && (
-          <div className="rounded-3xl border border-teal-300 bg-teal-50/95 p-3.5 shadow-md">
-            <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="text-base font-extrabold text-slate-900">
-                  {wordLookup.result.hongbaoshuMatch?.word ||
-                    wordLookup.result.journalMatch?.term ||
-                    wordLookup.result.query}
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    speakEnglishWord(
-                      wordLookup.result.hongbaoshuMatch?.word ||
-                        wordLookup.result.query,
-                    )
-                  }
-                  className="rounded-full bg-white p-1.5 text-teal-700 shadow-2xs"
-                  aria-label="朗读单词"
-                >
-                  <Volume2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
+            <div className="flex shrink-0 items-center gap-1">
               <button
                 type="button"
-                onClick={() => setWordLookup(null)}
-                className="p-0.5 text-slate-400"
+                onClick={() =>
+                  void updatePassageProgress(activePassage.id, {
+                    starred: !isStarred,
+                  })
+                }
+                className={`rounded-full p-1.5 ${
+                  isStarred ? 'text-amber-500' : 'text-slate-300'
+                }`}
+                aria-label="收藏外刊"
               >
-                <X className="h-4 w-4" />
+                <Star className={`h-4 w-4 ${isStarred ? 'fill-amber-400' : ''}`} />
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void updatePassageProgress(activePassage.id, {
+                    status: statusMeta.next,
+                  })
+                }
+                className={`rounded-full px-2 py-1 text-[10px] font-bold ${statusMeta.badgeCls}`}
+              >
+                {statusMeta.label}
               </button>
             </div>
-
-            {wordLookup.result.journalMatch && (
-              <div className="mt-2 rounded-2xl bg-white p-2.5 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-teal-700">
-                    本篇重点词汇 {wordLookup.result.journalMatch.pos}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void handleEnqueueVocab(
-                        wordLookup.result.journalMatch!,
-                        activePassage,
-                      )
-                    }
-                    className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-700"
-                  >
-                    <BookmarkPlus className="h-3 w-3" />
-                    入抽背本
-                  </button>
-                </div>
-                <div className="mt-1 font-medium text-slate-800">
-                  {wordLookup.result.journalMatch.meaning}
-                </div>
-                <div className="mt-0.5 text-[11px] text-slate-500">
-                  搭配：{wordLookup.result.journalMatch.collocation}
-                </div>
-              </div>
-            )}
-
-            {wordLookup.result.hongbaoshuMatch && (
-              <div className="mt-2 rounded-2xl bg-white p-2.5 text-xs">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-bold text-[#0F4C81]">
-                    红宝书离线词库（{wordLookup.result.hongbaoshuMatch.unit}）
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void handleEnqueueHongbaoshuWord(
-                        wordLookup.result.hongbaoshuMatch!,
-                      )
-                    }
-                    className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-[#0F4C81]"
-                  >
-                    <BookmarkPlus className="h-3 w-3" />
-                    收生词抽背
-                  </button>
-                </div>
-                <div className="mt-1 text-slate-700">
-                  {wordLookup.result.hongbaoshuMatch.meaning}
-                </div>
-              </div>
-            )}
-
-            {!wordLookup.result.journalMatch && !wordLookup.result.hongbaoshuMatch && (
-              <div className="mt-2 flex items-center justify-between gap-2 rounded-2xl bg-white p-2.5 text-xs text-slate-600">
-                <span>红宝书未收录该词/专名，可一键问 AI 语境释义</span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onAskAi({
-                      personaId: 'english2',
-                      prompt: `请结合下面这句话，帮我讲解单词 "${wordLookup.result.query}" 在考研英语二语境中的准确词义、词根记忆和搭配：\n${wordLookup.contextSentence}`,
-                    })
-                  }
-                  className="shrink-0 rounded-full bg-teal-600 px-2.5 py-1 text-[11px] font-semibold text-white"
-                >
-                  问 AI
-                </button>
-              </div>
-            )}
           </div>
-        )}
 
-        {/* Study Sections (Vocab / Long Sentences / Tips & Notes) */}
-        {!blindReadMode && (
-          <section className="space-y-3 rounded-3xl border border-slate-200/80 bg-white p-4 shadow-2xs">
-            <div className="grid grid-cols-3 gap-1 rounded-2xl bg-slate-100 p-1">
+          {/* Reader Mode & Section Switcher */}
+          <div className="flex items-center gap-1.5">
+            <div className="grid min-w-0 flex-1 grid-cols-4 gap-1 rounded-xl bg-slate-100 p-0.5">
               {(
                 [
-                  { id: 'vocab', label: `重点词汇 (${activePassage.vocab.length})` },
-                  { id: 'sentences', label: `长难句 (${activePassage.sentences.length})` },
-                  { id: 'tips', label: '用法与笔记' },
+                  { id: 'article', label: '正文' },
+                  { id: 'vocab', label: `词汇(${activePassage.vocab.length})` },
+                  { id: 'sentences', label: `难句(${activePassage.sentences.length})` },
+                  { id: 'tips', label: '笔记' },
                 ] as const
               ).map((tab) => (
                 <button
                   key={tab.id}
                   type="button"
-                  onClick={() => setDetailTab(tab.id)}
-                  className={`rounded-xl py-1.5 text-[11px] font-bold transition ${
-                    detailTab === tab.id
+                  onClick={() => setReaderTab(tab.id)}
+                  className={`rounded-lg py-1 text-[11px] font-bold transition ${
+                    readerTab === tab.id
                       ? 'bg-white text-teal-700 shadow-2xs'
                       : 'text-slate-600'
                   }`}
@@ -569,164 +414,237 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
               ))}
             </div>
 
-            {detailTab === 'vocab' && (
-              <div className="space-y-2">
-                {activePassage.vocab.map((item, idx) => (
-                  <div
-                    key={idx}
-                    className="flex items-start justify-between gap-2 rounded-2xl border border-slate-100 bg-slate-50/70 px-3 py-2"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs font-bold text-slate-900">
-                          {item.term}
-                        </span>
-                        {item.pos && (
-                          <span className="rounded bg-teal-50 px-1.5 py-0.2 font-mono text-[10px] font-bold text-teal-700">
-                            {item.pos}
-                          </span>
-                        )}
-                        <button
-                          type="button"
-                          onClick={() => speakEnglishWord(item.term)}
-                          className="text-slate-400 hover:text-teal-700"
-                          aria-label={`朗读 ${item.term}`}
-                        >
-                          <Volume2 className="h-3 w-3" />
-                        </button>
-                      </div>
-                      <div className="mt-0.5 text-xs text-slate-700">
-                        {item.meaning}
-                      </div>
-                      {item.collocation && (
-                        <div className="mt-0.5 text-[11px] text-slate-500">
-                          搭配：<span className="italic">{item.collocation}</span>
-                        </div>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void handleEnqueueVocab(item, activePassage)}
-                      className="shrink-0 rounded-full border border-teal-200 bg-white px-2 py-1 text-[10px] font-semibold text-teal-700 active:bg-teal-50"
-                    >
-                      + 抽背
-                    </button>
-                  </div>
-                ))}
-                {activePassage.derivatives && (
-                  <div className="rounded-2xl border border-teal-100 bg-teal-50/60 p-3 text-xs text-teal-900">
-                    <span className="font-bold">高频派生词：</span>
-                    {activePassage.derivatives}
-                  </div>
+            {readerTab === 'article' && (
+              <button
+                type="button"
+                onClick={() => setBlindReadMode((v) => !v)}
+                className={`inline-flex shrink-0 items-center gap-1 rounded-xl px-2 py-1.5 text-[10px] font-semibold ${
+                  blindReadMode
+                    ? 'bg-slate-800 text-white'
+                    : 'bg-teal-50 text-teal-700'
+                }`}
+                title="考场裸读模式下隐藏文内生词虚线"
+              >
+                {blindReadMode ? (
+                  <EyeOff className="h-3 w-3" />
+                ) : (
+                  <Eye className="h-3 w-3" />
                 )}
-              </div>
+                {blindReadMode ? '裸读' : '标注'}
+              </button>
             )}
+          </div>
+        </header>
 
-            {detailTab === 'sentences' && (
-              <div className="space-y-3">
-                {activePassage.sentences.map((s) => {
-                  const showTrans = revealedTranslations[s.index] ?? true;
-                  return (
-                    <div
-                      key={s.index}
-                      className="space-y-2 rounded-2xl border border-slate-200/80 bg-slate-50/60 p-3"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="rounded-md bg-[#0F4C81] px-1.5 py-0.5 text-[10px] font-bold text-white">
-                          长难句 {s.index}
-                        </span>
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setRevealedTranslations((prev) => ({
-                                ...prev,
-                                [s.index]: !showTrans,
-                              }))
-                            }
-                            className="rounded-full bg-white px-2 py-0.5 text-[10px] font-medium text-slate-600 ring-1 ring-slate-200"
-                          >
-                            {showTrans ? '隐藏译文' : '显示译文'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              void handleEnqueueSentence(s, activePassage)
-                            }
-                            className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-700"
-                          >
-                            + 抽背
-                          </button>
-                        </div>
-                      </div>
-                      <p className="font-serif text-xs leading-relaxed font-semibold text-slate-900">
-                        {s.sentence}
-                      </p>
-                      <div className="space-y-1">
-                        {s.notes.map((n, ni) => (
-                          <div
-                            key={ni}
-                            className="text-[11px] leading-relaxed text-slate-700"
-                          >
-                            <span className="font-bold text-[#0F4C81]">
-                              【{n.label}】
-                            </span>
-                            {n.text}
-                          </div>
-                        ))}
-                      </div>
-                      {showTrans && s.translation && (
-                        <div className="rounded-xl bg-white p-2.5 text-xs leading-relaxed text-slate-700">
-                          <span className="font-bold text-teal-700">参考译文：</span>
-                          {s.translation}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+        {/* Main Independent Scrollable Canvas */}
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4">
+          {toastMsg && (
+            <div className="mb-3 rounded-xl bg-slate-800 px-3 py-1.5 text-center text-xs text-white">
+              {toastMsg}
+            </div>
+          )}
 
-            {detailTab === 'tips' && (
-              <div className="space-y-3">
-                <div className="space-y-2">
-                  {activePassage.tips.map((t, idx) => (
-                    <div
-                      key={idx}
-                      className="rounded-2xl border border-amber-100 bg-amber-50/60 p-3 text-xs leading-relaxed text-slate-700"
+          {readerTab === 'article' && (
+            <div className="space-y-4">
+              <div className="flex items-start justify-between gap-2 border-b border-slate-200/80 pb-3">
+                <div>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                    <span className="rounded bg-teal-600 px-1.5 py-0.5 font-bold text-white">
+                      {activePassage.examType}
+                    </span>
+                    <span className="text-slate-500">{activePassage.style}</span>
+                  </div>
+                  <h1 className="mt-1.5 font-serif text-lg font-bold leading-snug text-slate-900">
+                    {activePassage.title}
+                  </h1>
+                </div>
+                <div className="flex shrink-0 items-center gap-0.5 rounded-xl border border-slate-200 bg-white p-0.5 text-[10px]">
+                  {(
+                    [
+                      { id: 'sm', label: '小' },
+                      { id: 'md', label: '中' },
+                      { id: 'lg', label: '大' },
+                    ] as const
+                  ).map((sz) => (
+                    <button
+                      key={sz.id}
+                      type="button"
+                      onClick={() => setFontSize(sz.id)}
+                      className={`rounded-lg px-2 py-1 font-semibold ${
+                        fontSize === sz.id
+                          ? 'bg-teal-600 text-white'
+                          : 'text-slate-500'
+                      }`}
                     >
-                      <span className="font-bold text-amber-800">
-                        {t.label}：
-                      </span>
-                      {t.text}
-                    </div>
+                      {sz.label}
+                    </button>
                   ))}
                 </div>
-
-                <div className="space-y-1.5 border-t border-slate-100 pt-2">
-                  <label className="block text-xs font-bold text-slate-700">
-                    我的精读笔记（3 句话复述论证链 / 仿写句）
-                  </label>
-                  <textarea
-                    rows={3}
-                    value={noteDraft}
-                    onChange={(e) => setNoteDraft(e.target.value)}
-                    onBlur={() =>
-                      void updatePassageProgress(activePassage.id, {
-                        note: noteDraft,
-                      })
-                    }
-                    placeholder="记下本篇核心论证链、写作可迁移句型或生词体会（失去焦点自动保存）..."
-                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 p-2.5 text-xs leading-relaxed outline-none focus:border-teal-600 focus:bg-white"
-                  />
-                </div>
               </div>
-            )}
-          </section>
-        )}
 
-        {/* Bottom Prev / Done / Next Bar */}
-        <div className="flex items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-white p-2.5">
+              <div className="space-y-5 pb-16">
+                {activePassage.paragraphs.map((para, idx) =>
+                  renderInteractiveParagraph(para, idx),
+                )}
+              </div>
+            </div>
+          )}
+
+          {readerTab === 'vocab' && (
+            <div className="space-y-2 pb-4">
+              {activePassage.vocab.map((item, idx) => (
+                <div
+                  key={idx}
+                  className="flex items-start justify-between gap-2 rounded-2xl border border-slate-200/70 bg-white px-3.5 py-2.5 shadow-2xs"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs font-bold text-slate-900">
+                        {item.term}
+                      </span>
+                      {item.pos && (
+                        <span className="rounded bg-teal-50 px-1.5 py-0.2 font-mono text-[10px] font-bold text-teal-700">
+                          {item.pos}
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => speakEnglishWord(item.term)}
+                        className="text-slate-400 hover:text-teal-700"
+                        aria-label={`朗读 ${item.term}`}
+                      >
+                        <Volume2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                    <div className="mt-0.5 text-xs text-slate-700">
+                      {item.meaning}
+                    </div>
+                    {item.collocation && (
+                      <div className="mt-0.5 text-[11px] text-slate-500">
+                        搭配：<span className="italic">{item.collocation}</span>
+                      </div>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleEnqueueVocab(item, activePassage)}
+                    className="shrink-0 rounded-full border border-teal-200 bg-teal-50/70 px-2.5 py-1 text-[10px] font-semibold text-teal-700 active:bg-teal-100"
+                  >
+                    + 抽背
+                  </button>
+                </div>
+              ))}
+              {activePassage.derivatives && (
+                <div className="rounded-2xl border border-teal-200 bg-teal-50/70 p-3 text-xs text-teal-900">
+                  <span className="font-bold">高频派生词：</span>
+                  {activePassage.derivatives}
+                </div>
+              )}
+            </div>
+          )}
+
+          {readerTab === 'sentences' && (
+            <div className="space-y-3 pb-4">
+              {activePassage.sentences.map((s) => {
+                const showTrans = revealedTranslations[s.index] ?? true;
+                return (
+                  <div
+                    key={s.index}
+                    className="space-y-2 rounded-2xl border border-slate-200/80 bg-white p-3.5 shadow-2xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="rounded-md bg-[#0F4C81] px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        长难句 {s.index}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRevealedTranslations((prev) => ({
+                              ...prev,
+                              [s.index]: !showTrans,
+                            }))
+                          }
+                          className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600"
+                        >
+                          {showTrans ? '隐藏译文' : '显示译文'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleEnqueueSentence(s, activePassage)
+                          }
+                          className="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-700"
+                        >
+                          + 抽背
+                        </button>
+                      </div>
+                    </div>
+                    <p className="font-serif text-[13px] leading-relaxed font-semibold text-slate-900">
+                      {s.sentence}
+                    </p>
+                    <div className="space-y-1">
+                      {s.notes.map((n, ni) => (
+                        <div
+                          key={ni}
+                          className="text-xs leading-relaxed text-slate-700"
+                        >
+                          <span className="font-bold text-[#0F4C81]">
+                            【{n.label}】
+                          </span>
+                          {n.text}
+                        </div>
+                      ))}
+                    </div>
+                    {showTrans && s.translation && (
+                      <div className="rounded-xl bg-teal-50/60 p-2.5 text-xs leading-relaxed text-slate-700">
+                        <span className="font-bold text-teal-700">参考译文：</span>
+                        {s.translation}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          {readerTab === 'tips' && (
+            <div className="space-y-3 pb-4">
+              <div className="space-y-2">
+                {activePassage.tips.map((t, idx) => (
+                  <div
+                    key={idx}
+                    className="rounded-2xl border border-amber-200/70 bg-amber-50/70 p-3.5 text-xs leading-relaxed text-slate-700"
+                  >
+                    <span className="font-bold text-amber-800">{t.label}：</span>
+                    {t.text}
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-1.5 rounded-2xl border border-slate-200 bg-white p-3.5">
+                <label className="block text-xs font-bold text-slate-700">
+                  我的精读笔记（3 句话复述论证链 / 仿写句）
+                </label>
+                <textarea
+                  rows={4}
+                  value={noteDraft}
+                  onChange={(e) => setNoteDraft(e.target.value)}
+                  onBlur={() =>
+                    void updatePassageProgress(activePassage.id, {
+                      note: noteDraft,
+                    })
+                  }
+                  placeholder="记下本篇核心论证链、写作可迁移句型或生词体会（失去焦点自动保存）..."
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs leading-relaxed outline-none focus:border-teal-600 focus:bg-white"
+                />
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Clean Reader Bottom Footer Bar */}
+        <footer className="shrink-0 flex items-center justify-between gap-2 border-t border-slate-200/80 bg-white/95 px-3.5 py-2.5 backdrop-blur-md">
           <button
             type="button"
             disabled={!prevPassage}
@@ -743,7 +661,7 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
                 status: currentStatus === 'done' ? 'reading' : 'done',
               })
             }
-            className={`inline-flex items-center gap-1 rounded-xl px-3.5 py-1.5 text-xs font-bold ${
+            className={`inline-flex items-center gap-1 rounded-xl px-4 py-1.5 text-xs font-bold ${
               currentStatus === 'done'
                 ? 'bg-emerald-600 text-white'
                 : 'bg-teal-600 text-white'
@@ -761,7 +679,118 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
             下一篇
             <ChevronRight className="h-3.5 w-3.5" />
           </button>
-        </div>
+        </footer>
+
+        {/* Instant Floating Bottom-Sheet Dictionary Popup (no scrolling needed!) */}
+        {wordLookup && (
+          <div className="fixed inset-x-0 bottom-0 z-[60] mx-auto w-full max-w-md px-3 pb-3 safe-bottom">
+            <div className="rounded-3xl border border-teal-300 bg-white p-4 shadow-2xl ring-1 ring-black/5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-base font-extrabold text-slate-900">
+                    {wordLookup.result.hongbaoshuMatch?.word ||
+                      wordLookup.result.journalMatch?.term ||
+                      wordLookup.result.query}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      speakEnglishWord(
+                        wordLookup.result.hongbaoshuMatch?.word ||
+                          wordLookup.result.query,
+                      )
+                    }
+                    className="rounded-full bg-teal-50 p-1.5 text-teal-700"
+                    aria-label="朗读单词"
+                  >
+                    <Volume2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setWordLookup(null)}
+                  className="rounded-full p-1 text-slate-400 hover:bg-slate-100"
+                  aria-label="关闭查词弹窗"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              {wordLookup.result.journalMatch && (
+                <div className="mt-2.5 rounded-2xl border border-teal-100 bg-teal-50/55 p-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-teal-800">
+                      本篇重点词汇 {wordLookup.result.journalMatch.pos}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleEnqueueVocab(
+                          wordLookup.result.journalMatch!,
+                          activePassage,
+                        )
+                      }
+                      className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold text-teal-700 shadow-2xs"
+                    >
+                      <BookmarkPlus className="h-3 w-3" />
+                      入抽背本
+                    </button>
+                  </div>
+                  <div className="mt-1 font-medium text-slate-800">
+                    {wordLookup.result.journalMatch.meaning}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-slate-500">
+                    搭配：{wordLookup.result.journalMatch.collocation}
+                  </div>
+                </div>
+              )}
+
+              {wordLookup.result.hongbaoshuMatch && (
+                <div className="mt-2 rounded-2xl border border-sky-100 bg-sky-50/55 p-2.5 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-[#0F4C81]">
+                      红宝书离线词库（{wordLookup.result.hongbaoshuMatch.unit}）
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleEnqueueHongbaoshuWord(
+                          wordLookup.result.hongbaoshuMatch!,
+                        )
+                      }
+                      className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#0F4C81] shadow-2xs"
+                    >
+                      <BookmarkPlus className="h-3 w-3" />
+                      收生词抽背
+                    </button>
+                  </div>
+                  <div className="mt-1 text-slate-700">
+                    {wordLookup.result.hongbaoshuMatch.meaning}
+                  </div>
+                </div>
+              )}
+
+              {!wordLookup.result.journalMatch &&
+                !wordLookup.result.hongbaoshuMatch && (
+                  <div className="mt-2.5 flex items-center justify-between gap-2 rounded-2xl bg-slate-50 p-2.5 text-xs text-slate-600">
+                    <span>红宝书未收录该词/专名，可一键问 AI 语境释义</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onAskAi({
+                          personaId: 'english2',
+                          prompt: `请结合下面这句话，帮我讲解单词 "${wordLookup.result.query}" 在考研英语二语境中的准确词义、词根记忆和搭配：\n${wordLookup.contextSentence}`,
+                        })
+                      }
+                      className="shrink-0 rounded-full bg-teal-600 px-2.5 py-1 text-[11px] font-semibold text-white"
+                    >
+                      问 AI
+                    </button>
+                  </div>
+                )}
+            </div>
+          </div>
+        )}
       </div>
     );
   }
@@ -788,7 +817,7 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
           </div>
         </div>
         <p className="mt-1.5 text-[11px] text-teal-100/90">
-          涵盖 583 条核心搭配，阅读时点击任意单词可直接联动红宝书词库离线查词
+          点开任意一篇即进入沉浸式独立阅读界面，轻点单词底部即时弹出红宝书释义
         </p>
       </div>
 

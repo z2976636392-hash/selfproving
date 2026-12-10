@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  BookOpen,
   CalendarPlus,
   CheckCircle2,
   Circle,
@@ -45,6 +46,8 @@ interface DashboardPageProps {
   dueReviewCount: number;
   onJumpToReview: () => void;
   onJumpToAiPlanner: () => void;
+  onJumpToEnglishJournals: () => void;
+  onJumpToEnglishVocab: () => void;
 }
 
 const TIMER_PRESETS = [25, 45, 60];
@@ -90,6 +93,8 @@ export function DashboardPage({
   dueReviewCount,
   onJumpToReview,
   onJumpToAiPlanner,
+  onJumpToEnglishJournals,
+  onJumpToEnglishVocab,
 }: DashboardPageProps) {
   const todayKey = getTodayDateKey();
   const yesterdayKey = getShiftedDateKey(-1);
@@ -436,6 +441,32 @@ export function DashboardPage({
           </div>
         </div>
       </section>
+
+      {/* Quick English Study Shortcuts */}
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onClick={onJumpToEnglishJournals}
+          className="flex items-center justify-between rounded-2xl border border-teal-200/80 bg-white px-3.5 py-2.5 text-left shadow-2xs transition active:scale-[0.98]"
+        >
+          <div>
+            <div className="text-xs font-bold text-teal-800">外刊精读 (25)</div>
+            <div className="text-[10px] text-slate-500">100 长难句 · 点词查词</div>
+          </div>
+          <BookOpen className="h-4 w-4 shrink-0 text-teal-600" />
+        </button>
+        <button
+          type="button"
+          onClick={onJumpToEnglishVocab}
+          className="flex items-center justify-between rounded-2xl border border-sky-200/80 bg-white px-3.5 py-2.5 text-left shadow-2xs transition active:scale-[0.98]"
+        >
+          <div>
+            <div className="text-xs font-bold text-[#0F4C81]">红宝书 (6551)</div>
+            <div className="text-[10px] text-slate-500">59 单元 · 闪卡速刷</div>
+          </div>
+          <Sparkles className="h-4 w-4 shrink-0 text-[#0F4C81]" />
+        </button>
+      </div>
 
       {/* Due Review Quick Banner */}
       {dueReviewCount > 0 && (

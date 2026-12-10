@@ -26,6 +26,10 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<TabKey>('dashboard');
   const [pendingAiDraft, setPendingAiDraft] = useState<AiDraftPayload | null>(null);
   const [pendingExplainDraft, setPendingExplainDraft] = useState<ExplainDraftPayload | null>(null);
+  const [pendingSubjectRoute, setPendingSubjectRoute] = useState<{
+    subjectId?: string;
+    englishTab?: 'vocab' | 'journals' | 'chapters';
+  } | null>(null);
   const [focusAiSettings, setFocusAiSettings] = useState(false);
   const [availableOta, setAvailableOta] = useState<OtaCheckResult | null>(null);
   const [applyingOta, setApplyingOta] = useState(false);
@@ -196,6 +200,14 @@ export default function App() {
               focusSessions={focusSessions}
               dueReviewCount={dueReviewCount}
               onJumpToReview={() => setActiveTab('review')}
+              onJumpToEnglishJournals={() => {
+                setPendingSubjectRoute({ subjectId: 'english2', englishTab: 'journals' });
+                setActiveTab('subjects');
+              }}
+              onJumpToEnglishVocab={() => {
+                setPendingSubjectRoute({ subjectId: 'english2', englishTab: 'vocab' });
+                setActiveTab('subjects');
+              }}
               onJumpToAiPlanner={() =>
                 handleAskAi({
                   personaId: 'planner',
@@ -216,6 +228,8 @@ export default function App() {
               mathMethods={mathMethods}
               mechCardProgress={mechCardProgress}
               englishJournalProgress={englishJournalProgress}
+              pendingRoute={pendingSubjectRoute}
+              onConsumeRoute={() => setPendingSubjectRoute(null)}
               onAskAi={handleAskAi}
             />
           )}

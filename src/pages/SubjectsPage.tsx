@@ -38,6 +38,11 @@ interface SubjectsPageProps {
   mathMethods: MathMethodItem[];
   mechCardProgress: MechCardProgress[];
   englishJournalProgress: EnglishJournalProgress[];
+  pendingRoute?: {
+    subjectId?: string;
+    englishTab?: 'vocab' | 'journals' | 'chapters';
+  } | null;
+  onConsumeRoute?: () => void;
   onAskAi: (draft: AiDraftPayload) => void;
 }
 
@@ -64,6 +69,8 @@ export function SubjectsPage({
   mathMethods,
   mechCardProgress,
   englishJournalProgress,
+  pendingRoute,
+  onConsumeRoute,
   onAskAi,
 }: SubjectsPageProps) {
   const enabledSubjects = useMemo(
@@ -81,6 +88,17 @@ export function SubjectsPage({
   const [newGroup, setNewGroup] = useState('');
   const [newTitle, setNewTitle] = useState('');
   const [newKeyPoint, setNewKeyPoint] = useState('');
+
+  useEffect(() => {
+    if (!pendingRoute) return;
+    if (pendingRoute.subjectId) {
+      setSelectedSubjectId(pendingRoute.subjectId);
+    }
+    if (pendingRoute.englishTab) {
+      setEnglishSubTab(pendingRoute.englishTab);
+    }
+    onConsumeRoute?.();
+  }, [pendingRoute, onConsumeRoute]);
 
   useEffect(() => {
     if (
