@@ -167,6 +167,8 @@ export interface OtaConfig {
   mirrorPrefix: string;
 }
 
+export type ThemeMode = 'light' | 'dark' | 'system';
+
 export interface AppSettings {
   id: 'main';
   targetSchool: string;
@@ -175,6 +177,7 @@ export interface AppSettings {
   dailyGoalMinutes: number;
   pomodoroMinutes: number;
   motto: string;
+  themeMode?: ThemeMode;
   aiConfig: AiConfig;
   otaConfig?: OtaConfig;
 }

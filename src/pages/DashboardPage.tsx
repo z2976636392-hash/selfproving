@@ -5,7 +5,9 @@ import {
   CheckCircle2,
   Circle,
   Clock,
+  Download,
   Flame,
+  Image as ImageIcon,
   LayoutTemplate,
   Maximize2,
   Minimize2,
@@ -18,6 +20,7 @@ import {
   Square,
   Sun,
   Trash2,
+  X,
 } from 'lucide-react';
 import { db } from '../db/database';
 import { getTodayDateKey } from '../db/seedData';
@@ -37,6 +40,10 @@ import {
   triggerPomodoroCompleteAlert,
 } from '../utils/pomodoroStorage';
 import { syncStatusBarTheme } from '../utils/statusBar';
+import {
+  generateCheckinPosterDataUrl,
+  type PosterTheme,
+} from '../utils/posterGenerator';
 import {
   computeStudyHeatmap,
   computeStudyStreak,
@@ -164,6 +171,11 @@ export function DashboardPage({
     dateKey: string;
     minutes: number;
   } | null>(null);
+  const [posterOpen, setPosterOpen] = useState(false);
+  const [posterTheme, setPosterTheme] = useState<PosterTheme>(() =>
+    settings.themeMode === 'dark' ? 'dark' : 'light',
+  );
+  const [posterDataUrl, setPosterDataUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (
@@ -244,6 +256,14 @@ export function DashboardPage({
     () => computeStudyHeatmap(focusSessions, 12),
     [focusSessions],
   );
+  const weekTrend = useMemo(() => {
+    const flat = heatmapCols.flat();
+    const thisWeek = flat.slice(-7).reduce((sum, c) => sum + c.minutes, 0);
+    const lastWeek = flat.slice(-14, -7).reduce((sum, c) => sum + c.minutes, 0);
+    const diff = thisWeek - lastWeek;
+    const pct = lastWeek > 0 ? Math.round((diff / lastWeek) * 100) : thisWeek > 0 ? 100 : 0;
+    return { thisWeek, lastWeek, diff, pct };
+  }, [heatmapCols]);
 
   const todayTasks = useMemo(
     () =>
@@ -425,9 +445,59 @@ export function DashboardPage({
     await db.tasks.delete(taskId);
   };
 
+  useBackHandler(posterOpen, () => {
+    setPosterOpen(false);
+  });
+
   const nowDate = new Date();
   const editorialDateLabel = `${MONTHS[nowDate.getMonth()]} ${String(nowDate.getDate()).padStart(2, '0')} · ${WEEKDAYS[nowDate.getDay()]}`;
   const isZenDark = zenTheme === 'dark';
+  const isAllTasksClear =
+    todayTasks.length > 0 && completedTasksCount === todayTasks.length;
+
+  const renderPoster = useCallback(
+    (theme: PosterTheme) => {
+      try {
+        const url = generateCheckinPosterDataUrl({
+          theme,
+          dateLabel: editorialDateLabel,
+          schoolLine: `${settings.targetSchool} · ${settings.targetMajor}`,
+          examDate: settings.examDate,
+          daysLeft,
+          todayFocusMinutes,
+          dailyGoalMinutes: settings.dailyGoalMinutes,
+          completedTasks: completedTasksCount,
+          totalTasks: todayTasks.length,
+          currentStreak: streakStats.currentStreak,
+          motto: settings.motto,
+          heatmapCols,
+        });
+        setPosterDataUrl(url);
+      } catch {
+        setPosterDataUrl(null);
+      }
+    },
+    [
+      completedTasksCount,
+      daysLeft,
+      editorialDateLabel,
+      heatmapCols,
+      settings.dailyGoalMinutes,
+      settings.examDate,
+      settings.motto,
+      settings.targetMajor,
+      settings.targetSchool,
+      streakStats.currentStreak,
+      todayFocusMinutes,
+      todayTasks.length,
+    ],
+  );
+
+  useEffect(() => {
+    if (posterOpen) {
+      renderPoster(posterTheme);
+    }
+  }, [posterOpen, posterTheme, renderPoster]);
 
   return (
     <div className="space-y-4 pb-28">
@@ -441,6 +511,11 @@ export function DashboardPage({
               <span className="truncate font-medium tracking-normal">
                 {settings.targetSchool} · {settings.targetMajor}
               </span>
+              {isAllTasksClear && (
+                <span className="inline-flex shrink-0 items-center rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[9.5px] font-bold tracking-[0.14em] text-emerald-700">
+                  ALL CLEAR
+                </span>
+              )}
             </div>
             <div className="mt-2 flex items-baseline gap-2.5">
               <h1 className="font-editorial-serif text-[46px] font-bold tracking-tight text-zinc-900 tabular-nums leading-none">
@@ -459,14 +534,28 @@ export function DashboardPage({
               <p className="mt-2 truncate text-[11px] text-zinc-400">{settings.motto}</p>
             )}
           </div>
-          <button
-            type="button"
-            onClick={onJumpToAiPlanner}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-black/[0.08] bg-white px-3 py-1.5 text-[11px] font-semibold text-zinc-800 shadow-2xs active:scale-95"
-          >
-            <Sparkles className="h-3 w-3 text-[#0F4C81]" />
-            AI 规划
-          </button>
+          <div className="flex shrink-0 flex-col items-end gap-1.5">
+            <button
+              type="button"
+              onClick={onJumpToAiPlanner}
+              className="inline-flex items-center gap-1 rounded-full border border-black/[0.08] bg-white px-3 py-1.5 text-[11px] font-semibold text-zinc-800 shadow-2xs active:scale-95"
+            >
+              <Sparkles className="h-3 w-3 text-[#0F4C81]" />
+              AI 规划
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                void hapticSelection();
+                setPosterTheme(settings.themeMode === 'dark' ? 'dark' : 'light');
+                setPosterOpen(true);
+              }}
+              className="inline-flex items-center gap-1 rounded-full border border-black/[0.06] bg-white/80 px-2.5 py-1 text-[10.5px] font-medium text-zinc-600 shadow-2xs active:scale-95"
+            >
+              <ImageIcon className="h-3 w-3 text-[#0F4C81]" />
+              打卡海报
+            </button>
+          </div>
         </div>
 
         {/* Hairline Focus Progress */}
@@ -770,26 +859,28 @@ export function DashboardPage({
               return (
                 <div
                   key={task.id}
-                  className={`flex items-start gap-2.5 py-2.5 transition ${
-                    task.completed ? 'opacity-50' : ''
+                  className={`flex items-start gap-2.5 py-2.5 transition-opacity duration-300 ${
+                    task.completed ? 'opacity-55' : ''
                   }`}
                 >
                   <button
                     type="button"
                     onClick={() => handleToggleTask(task)}
-                    className="mt-0.5 shrink-0 text-zinc-400"
+                    className="mt-0.5 shrink-0 text-zinc-400 transition-transform active:scale-90"
                     aria-label={task.completed ? '取消完成' : '标记完成'}
                   >
                     {task.completed ? (
-                      <CheckCircle2 className="h-[18px] w-[18px] text-[#0F4C81]" />
+                      <CheckCircle2 className="animate-check-pop h-[18px] w-[18px] text-[#0F4C81]" />
                     ) : (
-                      <Circle className="h-[18px] w-[18px] text-zinc-300" />
+                      <Circle className="h-[18px] w-[18px] text-zinc-300 transition-colors hover:text-zinc-500" />
                     )}
                   </button>
                   <div className="min-w-0 flex-1">
                     <div
-                      className={`text-[13px] leading-snug ${
-                        task.completed ? 'text-zinc-400 line-through' : 'text-zinc-800'
+                      className={`text-[13px] leading-snug transition-all duration-300 ${
+                        task.completed
+                          ? 'text-zinc-400 line-through decoration-zinc-400/70'
+                          : 'text-zinc-800'
                       }`}
                     >
                       {task.title}
@@ -826,21 +917,45 @@ export function DashboardPage({
       </section>
 
       {/* Minimalist 12-Week Study Streak & Heatmap */}
-      <section className="apple-card rounded-2xl p-4">
+      <section className="apple-card relative rounded-2xl p-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <Flame className="h-3.5 w-3.5 text-[#0F4C81]" />
             <h2 className="text-xs font-semibold tracking-wide text-zinc-500">专注热力图</h2>
           </div>
-          <div className="flex items-center gap-3 text-[11px] text-zinc-500 tabular-nums">
+          <div className="flex items-center gap-2.5 text-[11px] text-zinc-500 tabular-nums">
             <span>
               连续 <strong className="text-zinc-900">{streakStats.currentStreak}</strong> 天
             </span>
-            <span>
-              累计 <strong className="text-zinc-900">{formatMinutes(streakStats.totalMinutes)}</strong>
+            <span
+              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                weekTrend.diff >= 0
+                  ? 'bg-emerald-500/10 text-emerald-700'
+                  : 'bg-zinc-100 text-zinc-500'
+              }`}
+            >
+              本周 {formatMinutes(weekTrend.thisWeek)}
+              {weekTrend.lastWeek > 0 &&
+                ` (${weekTrend.diff >= 0 ? '+' : ''}${weekTrend.pct}%)`}
             </span>
           </div>
         </div>
+
+        {selectedHeatmapCell && (
+          <div className="mt-2.5 flex items-center justify-between rounded-xl bg-zinc-900 px-3 py-1.5 text-[11px] text-white shadow-sm">
+            <span className="font-medium tabular-nums">
+              {selectedHeatmapCell.dateKey} · 专注{' '}
+              <strong>{formatMinutes(selectedHeatmapCell.minutes)}</strong>
+            </span>
+            <button
+              type="button"
+              onClick={() => setSelectedHeatmapCell(null)}
+              className="text-[10px] text-zinc-400 hover:text-white"
+            >
+              收起
+            </button>
+          </div>
+        )}
 
         <div className="mt-3 overflow-x-auto">
           <div className="grid grid-cols-12 gap-1.5">
@@ -1052,6 +1167,85 @@ export function DashboardPage({
             >
               退出全屏
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Editorial Check-in Poster Modal */}
+      {posterOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-4 py-6 backdrop-blur-sm animate-fade-in"
+          onClick={() => setPosterOpen(false)}
+        >
+          <div
+            className="apple-card w-full max-w-sm space-y-3 rounded-3xl p-4 shadow-2xl animate-sheet-up"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-sm font-bold text-zinc-900">备考打卡海报</div>
+                <div className="text-[10.5px] text-zinc-400">
+                  2x 高清杂志风 · 纯前端离线绘制
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPosterOpen(false)}
+                className="rounded-full p-1.5 text-zinc-400 hover:bg-zinc-100"
+                aria-label="关闭海报预览"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-center gap-1.5 rounded-xl bg-[#F6F6F3] p-1">
+              {(
+                [
+                  { id: 'light', label: '暖石纸感' },
+                  { id: 'dark', label: '暖炭黑' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    void hapticSelection();
+                    setPosterTheme(opt.id);
+                  }}
+                  className={`flex-1 rounded-lg py-1.5 text-xs font-semibold transition ${
+                    posterTheme === opt.id
+                      ? 'bg-white text-zinc-900 shadow-2xs'
+                      : 'text-zinc-500'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            {posterDataUrl && (
+              <div className="overflow-hidden rounded-2xl border border-black/[0.06]">
+                <img
+                  src={posterDataUrl}
+                  alt="备考打卡海报预览"
+                  className="mx-auto max-h-[54vh] w-auto object-contain"
+                />
+              </div>
+            )}
+
+            <div className="flex items-center gap-2">
+              <a
+                href={posterDataUrl ?? '#'}
+                download={`selfproving-${todayKey}-${posterTheme}.png`}
+                onClick={(e) => {
+                  if (!posterDataUrl) e.preventDefault();
+                }}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[#0F4C81] py-2.5 text-xs font-semibold text-white shadow-2xs active:scale-95"
+              >
+                <Download className="h-3.5 w-3.5" />
+                保存高清 PNG 海报
+              </a>
+            </div>
           </div>
         </div>
       )}

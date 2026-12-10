@@ -2,7 +2,7 @@
 
 > 本文档保存在项目根目录 `d:\1\PROJECT_MEMORY.md`，新开对话时先阅读此文件即可 100% 恢复全部背景、偏好、最新进度与已踩坑记录，不会失忆。
 > 每完成一次关键修改，均记入到 `PROJECT_MEMORY.md` 里面。
-> **最后更新**：2026-12-10 21:30
+> **最后更新**：2026-12-10 22:15
 
 ## 1. 用户与产品核心设定
 - **应用名称**：`selfproving`（包名 `com.xjtu.kaoyan.mech`）
@@ -23,7 +23,7 @@
 - **更新方式**：手机已安装带 `@capgo/capacitor-updater` 的底座 APK（`v1.0.8`），并已通过 `publish-ota` 推送最新考纲极简杂志风重构热更新包（`f96a42a`）。以后改动前端代码只需上传修改的 `src/`（如改了依赖需同步上传 `package.json` + `package-lock.json`）到 GitHub，手机内点击「立即热更」即可免重装 APK 升级。
 
 ## 3. 五大底部栏目与核心功能（苹果极简杂志风全局布局）
-> 2026-12-10 全局 UI 重构：采用暖石背景 `#F6F6F3` + 极细边框纯白卡片（`.apple-card`）+ 克制黑白/`#0F4C81` 单色视觉系统；底栏由 6 个精简为 **5 个主入口**（`今日 / 考纲 / AI / 复习 / 我的`，`src/components/BottomNav.tsx`），去掉冗余顶栏嵌套。2026-12-10 18:40 已进一步把**考纲页及四大子模块**全部移除渐变大横幅，统一为 `.apple-card` 紧凑进度头、一体化分组章节白卡、极简圆点语义评分按钮。2026-12-10 20:15 完成**全应用 UI 统一收尾与微动效升级**。2026-12-10 20:30 完成 **4 项高级质感升级**：① `.apple-card` 顶部内高光与双层暖灰弥散软阴影 + `JournalReader.tsx` 暖纸轻量纤维噪点纹理；② `BottomNav.tsx` 居中悬浮毛玻璃药丸 Dock + 各页面/AI 对话区安全距同步 + `DashboardPage.tsx` 衬线体大号倒计时与英文日期眉标；③ `DashboardPage.tsx` 新增专注计时**全屏禅模式（Zen Mode）**，支持暖石浅色 `#F6F6F3` / 暖炭深色 `#141413` 一键切换、呼吸圆环动效与安卓返回键退出；④ 接入 `@capacitor/haptics`（`src/utils/haptics.ts`）与 `@capacitor/status-bar`（`src/utils/statusBar.ts`）并生成极简杂志风桌面图标（`resources/icon.png` + `resources/android-res/`）接入 `build-apk.yml`（注：需安装新 APK 启用原生 Haptics / StatusBar / 新图标，旧底座 OTA 通过 `Capacitor.isPluginAvailable` 安全降级零报错）。
+> 2026-12-10 全局 UI 重构：采用暖石背景 `#F6F6F3` + 极细边框纯白卡片（`.apple-card`）+ 克制黑白/`#0F4C81` 单色视觉系统；底栏由 6 个精简为 **5 个主入口**（`今日 / 考纲 / AI / 复习 / 我的`，`src/components/BottomNav.tsx`），去掉冗余顶栏嵌套。2026-12-10 18:40 已进一步把**考纲页及四大子模块**全部移除渐变大横幅，统一为 `.apple-card` 紧凑进度头、一体化分组章节白卡、极简圆点语义评分按钮。2026-12-10 20:15 完成**全应用 UI 统一收尾与微动效升级**。2026-12-10 20:30 完成 **4 项高级质感升级**：① `.apple-card` 顶部内高光与双层暖灰弥散软阴影 + `JournalReader.tsx` 暖纸轻量纤维噪点纹理；② `BottomNav.tsx` 居中悬浮毛玻璃药丸 Dock + 各页面/AI 对话区安全距同步 + `DashboardPage.tsx` 衬线体大号倒计时与英文日期眉标；③ `DashboardPage.tsx` 新增专注计时**全屏禅模式（Zen Mode）**，支持暖石浅色 `#F6F6F3` / 暖炭深色 `#141413` 一键切换、呼吸圆环动效与安卓返回键退出；④ 接入 `@capacitor/haptics`（`src/utils/haptics.ts`）与 `@capacitor/status-bar`（`src/utils/statusBar.ts`）并生成极简杂志风桌面图标（`resources/icon.png` + `resources/android-res/`）接入 `build-apk.yml`（注：需安装新 APK 启用原生 Haptics / StatusBar / 新图标，旧底座 OTA 通过 `Capacitor.isPluginAvailable` 安全降级零报错）。2026-12-10 22:15 完成 **6 项 Apple Design Award 级质感升级（全量纯前端 OTA 生效）**：① 全局暖炭深色模式（`themeMode?: 'light' | 'dark' | 'system'` + `[data-theme="dark"]` `#141413` / `#1E1E1C` 视觉系统 + `syncStatusBarTheme` 联动）；② 闪卡跟手左右滑动手势（`src/utils/useSwipeCard.ts` 接入 `VocabTrainer.tsx` 与 `ReviewPage.tsx`）+ `DashboardPage.tsx` 任务弹性打勾与「ALL CLEAR」徽标；③ `JournalReader.tsx` 顶部 1.5px 阅读进度线、`Aa` 排版浮层（字号/行距/暖白·羊皮纸·暖炭纸色持久化）+ `src/utils/pronunciation.ts` Web Speech API 美音/英音安全朗读；④ `Math2Studio.tsx` 平滑三次贝塞尔面积渐变走势图（`src/utils/chartPath.ts`）+ `DashboardPage.tsx` 热力图深色气泡与周环比 + `SubjectsPage.tsx` 四科微圆环进度切换；⑤ `.skeleton-shimmer` 流光骨架屏替代词库/外刊加载转圈 + 杂志风细线衬线空状态；⑥ 纯前端 2x Canvas 杂志风备考打卡海报生成器（`src/utils/posterGenerator.ts`）。
 
 1. **今日**（`src/pages/DashboardPage.tsx`）：杂志风倒计时报头、极简专注条、外刊/红宝书首页直达胶囊、基于系统时间戳的防锁屏/切后台**番茄ToDo式不定时长正向计时器**（`src/utils/pomodoroStorage.ts`，支持随时暂停/继续、停止并记入记录、放弃清零与 `HH:MM:SS` 时长显示）、今日任务清单（含模板导入与跨天顺延）、12 周专注热力图与连续打卡统计。
 2. **考纲**（`src/pages/SubjectsPage.tsx`）：两行紧凑顶栏切换学科与子栏目，大幅压缩无效高度：

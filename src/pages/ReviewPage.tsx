@@ -31,6 +31,7 @@ import {
   isNativePlatform,
 } from '../utils/nativeBridge';
 import { hapticSelection } from '../utils/haptics';
+import { useSwipeCard } from '../utils/useSwipeCard';
 import { formatMistakesAsMarkdown } from '../utils/noteExport';
 import {
   calculateNextSrs,
@@ -267,6 +268,16 @@ export function ReviewPage({
   const dueMistakesCount = mistakes.filter((m) => isDueForReview(m.nextReviewAt, now)).length;
   const totalDueCardsCount = flashcards.filter((c) => isDueForReview(c.nextReviewAt, now)).length;
 
+  const cardSwipe = useSwipeCard({
+    enabled: cardView === 'study' && Boolean(activeCard),
+    onSwipeRight: () => {
+      if (activeCard) void handleRateCard(activeCard, 'good');
+    },
+    onSwipeLeft: () => {
+      if (activeCard) void handleRateCard(activeCard, 'again');
+    },
+  });
+
   return (
     <div className="space-y-3 pb-28 pt-1">
       {/* Apple-Style Segmented Control */}
@@ -494,9 +505,14 @@ export function ReviewPage({
           )}
 
           {filteredMistakes.length === 0 ? (
-            <div className="apple-card rounded-2xl border-dashed px-6 py-10 text-center">
-              <div className="text-sm font-semibold text-zinc-800">暂无符合条件的错题</div>
-              <p className="mt-1 text-xs text-zinc-400">
+            <div className="apple-card rounded-2xl px-6 py-11 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#0F4C81]/15 bg-[#0F4C81]/6 text-[#0F4C81]">
+                <ScanText className="h-5 w-5 stroke-[1.4]" />
+              </div>
+              <div className="font-editorial-serif mt-3.5 text-[15px] font-bold tracking-tight text-zinc-900">
+                Clean Slate · 暂无错题积压
+              </div>
+              <p className="mx-auto mt-1.5 max-w-xs text-xs leading-relaxed text-zinc-500">
                 做高数、机械设计基础或英语二真题遇到卡壳时，拍照或记下公式，系统会按艾宾浩斯周期提醒你复盘
               </p>
             </div>
@@ -791,15 +807,38 @@ export function ReviewPage({
 
           {cardView === 'study' ? (
             activeCard ? (
-              <div className="space-y-3">
+              <div className="space-y-3 overflow-x-clip">
                 <div
                   key={`${activeCard.id}-${isFlipped ? 'back' : 'front'}`}
+                  {...cardSwipe.handlers}
+                  style={cardSwipe.cardStyle}
                   onClick={() => {
+                    if (cardSwipe.shouldSuppressClick()) return;
                     void hapticSelection();
                     setIsFlipped((f) => !f);
                   }}
-                  className="animate-card-flip apple-card min-h-[260px] cursor-pointer rounded-2xl p-5 transition active:scale-[0.99]"
+                  className="animate-card-flip apple-card relative min-h-[260px] cursor-pointer overflow-hidden rounded-2xl p-5 select-none active:scale-[0.99]"
                 >
+                  {cardSwipe.swipeDirection && (
+                    <div
+                      className={`pointer-events-none absolute inset-0 flex items-start justify-center pt-3 ${
+                        cardSwipe.swipeDirection === 'right'
+                          ? 'bg-emerald-500/10'
+                          : 'bg-rose-500/10'
+                      }`}
+                      style={{ opacity: Math.min(1, cardSwipe.swipeProgress * 1.15) }}
+                    >
+                      <span
+                        className={`rounded-full px-3 py-0.5 text-[11px] font-bold tracking-wide ${
+                          cardSwipe.swipeDirection === 'right'
+                            ? 'bg-emerald-500/15 text-emerald-700'
+                            : 'bg-rose-500/15 text-rose-600'
+                        }`}
+                      >
+                        {cardSwipe.swipeDirection === 'right' ? '记住 · 推进 →' : '← 模糊 · 再看'}
+                      </span>
+                    </div>
+                  )}
                   <div className="flex items-center justify-between text-xs">
                     <span
                       className="rounded-full px-2.5 py-0.5 font-semibold text-white"
@@ -868,16 +907,16 @@ export function ReviewPage({
                 )}
               </div>
             ) : (
-              <div className="apple-card rounded-2xl px-6 py-10 text-center">
-                <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-[#0F4C81]/8 text-[#0F4C81]">
-                  <CheckCircle2 className="h-5 w-5" />
+              <div className="apple-card rounded-2xl px-6 py-11 text-center">
+                <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#0F4C81]/15 bg-[#0F4C81]/6 text-[#0F4C81]">
+                  <CheckCircle2 className="h-5 w-5 stroke-[1.4]" />
                 </div>
-                <div className="mt-3 text-sm font-bold text-zinc-900">
+                <div className="font-editorial-serif mt-3.5 text-[15px] font-bold tracking-tight text-zinc-900">
                   {flashcards.length === 0
-                    ? '抽背本目前为空，零积压很清爽'
-                    : '当前范围内待抽背卡片已全部清零'}
+                    ? 'Quiet Desk · 抽背本零积压'
+                    : 'All Clear · 今日待抽背已清零'}
                 </div>
-                <p className="mt-1.5 text-xs leading-relaxed text-zinc-500">
+                <p className="mx-auto mt-1.5 max-w-xs text-xs leading-relaxed text-zinc-500">
                   {flashcards.length === 0
                     ? '在「考纲」刷数二公式、机械卡或红宝书时标为「没记住 / 模糊 / 收藏」，或在 AI 讲解点「存为卡片」，都会自动汇集到这里按遗忘曲线提醒抽背。'
                     : '可以切换其他科目，或点击右上角「+ 新卡片」继续积累自定义卡片。'}

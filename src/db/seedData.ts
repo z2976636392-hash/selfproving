@@ -38,6 +38,7 @@ export function createDefaultSettings(): AppSettings {
     dailyGoalMinutes: 360,
     pomodoroMinutes: 45,
     motto: '精勤求学 · 敦笃励志 · 果毅力行 · 忠恕任事',
+    themeMode: 'light',
     aiConfig: {
       baseUrl: '',
       apiKey: '',

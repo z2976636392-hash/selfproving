@@ -14,6 +14,8 @@ import { SettingsPage } from './pages/SettingsPage';
 import type { AiDraftPayload, ExplainDraftPayload } from './types/models';
 import { dispatchBackAction } from './utils/backHandler';
 import { initNativeStatusBar, isNativePlatform } from './utils/nativeBridge';
+import { syncStatusBarTheme } from './utils/statusBar';
+import { resolveThemeIsDark } from './utils/theme';
 import {
   checkOtaUpdate,
   downloadAndApplyOtaUpdate,
@@ -96,6 +98,34 @@ export default function App() {
   }, []);
 
   const settings = useLiveQuery(() => db.settings.get('main'), []) ?? createDefaultSettings();
+
+  useEffect(() => {
+    const mode = settings.themeMode ?? 'light';
+    const mediaQuery =
+      typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-color-scheme: dark)')
+        : null;
+
+    const applyTheme = () => {
+      const systemPrefersDark = mediaQuery ? mediaQuery.matches : false;
+      const isDark = resolveThemeIsDark(mode, systemPrefersDark);
+      if (typeof document !== 'undefined') {
+        document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+      }
+      void syncStatusBarTheme(isDark ? 'dark' : 'light');
+    };
+
+    applyTheme();
+
+    if (!mediaQuery || mode !== 'system') return;
+    const handleChange = () => applyTheme();
+    if (typeof mediaQuery.addEventListener === 'function') {
+      mediaQuery.addEventListener('change', handleChange);
+      return () => mediaQuery.removeEventListener('change', handleChange);
+    }
+    mediaQuery.addListener(handleChange);
+    return () => mediaQuery.removeListener(handleChange);
+  }, [settings.themeMode]);
   const subjects = useLiveQuery(() => db.subjects.toArray(), []) ?? [];
   const chapters = useLiveQuery(() => db.chapters.toArray(), []) ?? [];
   const tasks = useLiveQuery(() => db.tasks.toArray(), []) ?? [];

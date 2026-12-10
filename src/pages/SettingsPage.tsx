@@ -7,8 +7,11 @@ import {
   ChevronRight,
   CloudDownload,
   Database,
+  Moon,
+  Sun,
   Target,
 } from 'lucide-react';
+import { db } from '../db/database';
 import { AiConfigPanel } from '../components/settings/AiConfigPanel';
 import { BackupStoragePanel } from '../components/settings/BackupStoragePanel';
 import { GoalSubjectsPanel } from '../components/settings/GoalSubjectsPanel';
@@ -24,7 +27,9 @@ import type {
 } from '../types/models';
 import { getAiEndpointState } from '../utils/aiEndpoints';
 import { useBackHandler } from '../utils/backHandler';
+import { hapticSelection } from '../utils/haptics';
 import { getRunningVersion } from '../utils/otaUpdater';
+import { THEME_MODE_OPTIONS } from '../utils/theme';
 import {
   computeDailyStudySeries,
   formatBytes,
@@ -142,6 +147,16 @@ export function SettingsPage({
 
   const enabledSubjectsCount = subjects.filter((s) => s.enabled).length;
   const daysLeft = getDaysUntilExam(settings.examDate);
+  const currentThemeMode = settings.themeMode ?? 'light';
+
+  const handleThemeModeChange = async (mode: 'light' | 'dark' | 'system') => {
+    if (mode === currentThemeMode) return;
+    void hapticSelection();
+    await db.settings.put({
+      ...settings,
+      themeMode: mode,
+    });
+  };
 
   // ===== SUB-PAGE DETAIL VIEW =====
   if (activeSection) {
@@ -233,6 +248,42 @@ export function SettingsPage({
           <span>{feedback}</span>
         </div>
       )}
+
+      {/* Minimalist Theme Mode Segmented Control */}
+      <section className="apple-card flex items-center justify-between gap-3 rounded-2xl px-3.5 py-2.5">
+        <div className="flex items-center gap-2">
+          <div className="flex h-7 w-7 items-center justify-center rounded-xl bg-[#0F4C81]/10 text-[#0F4C81]">
+            {currentThemeMode === 'dark' ? (
+              <Moon className="h-3.5 w-3.5" />
+            ) : (
+              <Sun className="h-3.5 w-3.5" />
+            )}
+          </div>
+          <div>
+            <div className="text-xs font-semibold text-zinc-900">外观主题</div>
+            <div className="text-[10px] text-zinc-400">暖石浅色 / 暖炭深色</div>
+          </div>
+        </div>
+        <div className="inline-flex rounded-xl bg-[#F6F6F3] p-0.5">
+          {THEME_MODE_OPTIONS.map((opt) => {
+            const active = currentThemeMode === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                onClick={() => void handleThemeModeChange(opt.value)}
+                className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition active:scale-95 ${
+                  active
+                    ? 'bg-white text-zinc-900 shadow-2xs'
+                    : 'text-zinc-500 hover:text-zinc-700'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
+        </div>
+      </section>
 
       {/* Compact 7-Day Focus Card */}
       <section className="apple-card rounded-2xl p-4">

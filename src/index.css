@@ -268,3 +268,242 @@
   box-shadow: 0 2px 6px rgba(15, 76, 129, 0.25);
   transition: transform 140ms ease, box-shadow 140ms ease;
 }
+
+/* Shimmer Skeleton */
+@keyframes skeletonShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(228, 228, 223, 0.72) 25%,
+    rgba(246, 246, 243, 0.96) 50%,
+    rgba(228, 228, 223, 0.72) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.5s ease-in-out infinite;
+}
+
+[data-theme="dark"] .skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(42, 42, 39, 0.85) 25%,
+    rgba(58, 58, 54, 0.95) 50%,
+    rgba(42, 42, 39, 0.85) 75%
+  );
+  background-size: 200% 100%;
+}
+
+/* Task completion checkmark pop */
+@keyframes checkPop {
+  0% {
+    transform: scale(0.72);
+  }
+  55% {
+    transform: scale(1.14);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.animate-check-pop {
+  animation: checkPop 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ===== Warm Dark Mode ([data-theme="dark"]) ===== */
+html[data-theme="dark"],
+[data-theme="dark"] body,
+[data-theme="dark"] #root {
+  background-color: #141413;
+  color: #ECEAE4;
+}
+
+[data-theme="dark"] .apple-card {
+  background-color: #1E1E1C;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 10px 26px -6px rgba(0, 0, 0, 0.45);
+}
+
+[data-theme="dark"] .apple-section-label {
+  color: #9A9890;
+}
+
+[data-theme="dark"] nav[aria-label="底部主导航"] {
+  background-color: rgba(30, 30, 28, 0.86);
+  border-color: rgba(255, 255, 255, 0.09);
+  box-shadow:
+    0 12px 32px -8px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="dark"] .bg-\[\#F6F6F3\] {
+  background-color: #141413;
+}
+
+[data-theme="dark"] .bg-\[\#F9F9F7\] {
+  background-color: #1A1A18;
+}
+
+[data-theme="dark"] .bg-zinc-200\/60 {
+  background-color: #0E0E0D;
+}
+
+[data-theme="dark"] .bg-white,
+[data-theme="dark"] .bg-white\/95,
+[data-theme="dark"] .bg-white\/90,
+[data-theme="dark"] .bg-white\/85,
+[data-theme="dark"] .bg-white\/82,
+[data-theme="dark"] .bg-white\/80 {
+  background-color: #1E1E1C;
+}
+
+[data-theme="dark"] .bg-zinc-50,
+[data-theme="dark"] .bg-zinc-50\/80,
+[data-theme="dark"] .bg-zinc-100,
+[data-theme="dark"] .bg-zinc-100\/80 {
+  background-color: #262623;
+}
+
+[data-theme="dark"] .bg-zinc-200 {
+  background-color: #32322E;
+}
+
+[data-theme="dark"] .bg-zinc-900 {
+  background-color: #2E2E2B;
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+[data-theme="dark"] .text-zinc-900 {
+  color: #F3F2EE;
+}
+
+[data-theme="dark"] .text-zinc-800 {
+  color: #E4E2DC;
+}
+
+[data-theme="dark"] .text-zinc-700 {
+  color: #D0CEC7;
+}
+
+[data-theme="dark"] .text-zinc-600 {
+  color: #B4B2AA;
+}
+
+[data-theme="dark"] .text-zinc-500 {
+  color: #9A9890;
+}
+
+[data-theme="dark"] .text-zinc-400 {
+  color: #7E7C75;
+}
+
+[data-theme="dark"] .text-zinc-300 {
+  color: #5E5C56;
+}
+
+[data-theme="dark"] .text-\[\#0F4C81\] {
+  color: #68A7DE;
+}
+
+[data-theme="dark"] .bg-\[\#0F4C81\] {
+  background-color: #1C629E;
+}
+
+[data-theme="dark"] .bg-\[\#0F4C81\]\/5,
+[data-theme="dark"] .bg-\[\#0F4C81\]\/10,
+[data-theme="dark"] .bg-\[\#0F4C81\]\/\[0\.09\] {
+  background-color: rgba(104, 167, 222, 0.16);
+}
+
+[data-theme="dark"] .border-\[\#0F4C81\]\/20,
+[data-theme="dark"] .border-\[\#0F4C81\]\/30 {
+  border-color: rgba(104, 167, 222, 0.35);
+}
+
+[data-theme="dark"] .border-black\/\[0\.05\],
+[data-theme="dark"] .border-black\/\[0\.06\],
+[data-theme="dark"] .border-black\/\[0\.07\],
+[data-theme="dark"] .border-black\/\[0\.08\],
+[data-theme="dark"] .border-zinc-100,
+[data-theme="dark"] .border-zinc-200,
+[data-theme="dark"] .border-zinc-200\/70,
+[data-theme="dark"] .border-zinc-300 {
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+[data-theme="dark"] .divide-black\/\[0\.05\] > :not(:last-child),
+[data-theme="dark"] .divide-zinc-100 > :not(:last-child),
+[data-theme="dark"] .divide-zinc-200 > :not(:last-child) {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+[data-theme="dark"] textarea,
+[data-theme="dark"] select {
+  background-color: #252522;
+  color: #F3F2EE;
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+[data-theme="dark"] input::placeholder,
+[data-theme="dark"] textarea::placeholder {
+  color: #7E7C75;
+}
+
+[data-theme="dark"] .markdown-math {
+  color: #E4E2DC;
+}
+
+[data-theme="dark"] .markdown-math h1,
+[data-theme="dark"] .markdown-math h2,
+[data-theme="dark"] .markdown-math h3 {
+  color: #F3F2EE;
+}
+
+[data-theme="dark"] .markdown-math blockquote {
+  border-left-color: #52524E;
+  color: #B4B2AA;
+}
+
+[data-theme="dark"] .markdown-math code {
+  background-color: rgba(104, 167, 222, 0.16);
+  color: #7FB6E8;
+}
+
+[data-theme="dark"] .markdown-math pre {
+  background-color: #111110;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+[data-theme="dark"] .markdown-math thead {
+  background-color: #262623;
+}
+
+[data-theme="dark"] .markdown-math th {
+  color: #F3F2EE;
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="dark"] .markdown-math td {
+  border-bottom-color: rgba(255, 255, 255, 0.06);
+}
+
+[data-theme="dark"] .effort-slider::-webkit-slider-thumb {
+  background: #1E1E1C;
+  border-color: #68A7DE;
+}
+
+[data-theme="dark"] .effort-slider::-moz-range-thumb {
+  background: #1E1E1C;
+  border-color: #68A7DE;
+}

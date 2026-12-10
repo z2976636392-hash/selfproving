@@ -4,7 +4,6 @@ import {
   Bot,
   CheckCircle2,
   ListFilter,
-  Loader2,
   Search,
   Shuffle,
   Sparkles,
@@ -22,13 +21,19 @@ import type {
 } from '../types/models';
 import { calculateNextSrs, isDueForReview, type SrsRating } from '../utils/srs';
 import { hapticLight, hapticSelection } from '../utils/haptics';
+import { useSwipeCard } from '../utils/useSwipeCard';
 import {
   buildQuizOptions,
   loadHongbaoshuVocab,
-  speakEnglishWord,
   VOCAB_BOOK_INFO,
   type LoadedVocabDataset,
 } from '../utils/vocabLoader';
+import {
+  getSavedAccent,
+  saveAccent,
+  speakWord,
+  type PronunciationAccent,
+} from '../utils/pronunciation';
 import { enqueueFlashcardForReview } from '../utils/reviewQueue';
 
 interface VocabTrainerProps {
@@ -303,14 +308,53 @@ export function VocabTrainer({ vocabProgress, onAskAi }: VocabTrainerProps) {
 
   if (!dataset) {
     return (
-      <div className="apple-card flex flex-col items-center justify-center rounded-2xl py-12 text-[#0F4C81]">
-        <Loader2 className="h-6 w-6 animate-spin" />
-        <p className="mt-2 text-xs text-zinc-500">正在加载 2027 红宝书 6551 词库...</p>
+      <div className="space-y-3" aria-label="正在加载红宝书词库">
+        <div className="apple-card space-y-2.5 rounded-2xl p-4">
+          <div className="flex items-center justify-between">
+            <div className="skeleton-shimmer h-3.5 w-36 rounded-md" />
+            <div className="skeleton-shimmer h-5 w-12 rounded-md" />
+          </div>
+          <div className="skeleton-shimmer h-1.5 w-full rounded-full" />
+        </div>
+        <div className="grid grid-cols-4 gap-1.5">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="apple-card rounded-xl p-2.5">
+              <div className="skeleton-shimmer mx-auto h-3.5 w-10 rounded" />
+              <div className="skeleton-shimmer mx-auto mt-1.5 h-2.5 w-8 rounded" />
+            </div>
+          ))}
+        </div>
+        <div className="apple-card space-y-4 rounded-2xl p-6">
+          <div className="flex justify-between">
+            <div className="skeleton-shimmer h-5 w-24 rounded-full" />
+            <div className="skeleton-shimmer h-7 w-14 rounded-lg" />
+          </div>
+          <div className="skeleton-shimmer mx-auto h-9 w-40 rounded-lg" />
+          <div className="skeleton-shimmer mx-auto h-8 w-32 rounded-full" />
+        </div>
       </div>
     );
   }
 
+  const [accent, setAccent] = useState<PronunciationAccent>(() => getSavedAccent());
+  const toggleAccent = () => {
+    void hapticSelection();
+    const next: PronunciationAccent = accent === 'en-US' ? 'en-GB' : 'en-US';
+    setAccent(next);
+    saveAccent(next);
+  };
+
   const totalMasteredPct = Math.round((totalMasteredCount / Math.max(1, dataset.total)) * 100);
+
+  const vocabSwipe = useSwipeCard({
+    enabled: drillMode === 'flashcard' && Boolean(currentWord),
+    onSwipeRight: () => {
+      if (currentWord) void handleRateWord(currentWord, 'good');
+    },
+    onSwipeLeft: () => {
+      if (currentWord) void handleRateWord(currentWord, 'again');
+    },
+  });
 
   return (
     <div className="space-y-3">
@@ -485,8 +529,32 @@ export function VocabTrainer({ vocabProgress, onAskAi }: VocabTrainerProps) {
       {/* MODE 1: FLASHCARD DRILL */}
       {drillMode === 'flashcard' &&
         (currentWord ? (
-          <div className="space-y-2.5">
-            <div className="apple-card rounded-2xl p-5">
+          <div className="space-y-2.5 overflow-x-clip">
+            <div
+              {...vocabSwipe.handlers}
+              style={vocabSwipe.cardStyle}
+              className="apple-card relative overflow-hidden rounded-2xl p-5 select-none"
+            >
+              {vocabSwipe.swipeDirection && (
+                <div
+                  className={`pointer-events-none absolute inset-0 flex items-start justify-center pt-3 transition-opacity ${
+                    vocabSwipe.swipeDirection === 'right'
+                      ? 'bg-emerald-500/10'
+                      : 'bg-rose-500/10'
+                  }`}
+                  style={{ opacity: Math.min(1, vocabSwipe.swipeProgress * 1.15) }}
+                >
+                  <span
+                    className={`rounded-full px-3 py-0.5 text-[11px] font-bold tracking-wide ${
+                      vocabSwipe.swipeDirection === 'right'
+                        ? 'bg-emerald-500/15 text-emerald-700'
+                        : 'bg-rose-500/15 text-rose-600'
+                    }`}
+                  >
+                    {vocabSwipe.swipeDirection === 'right' ? '认识 · 推进 →' : '← 模糊 · 再看'}
+                  </span>
+                </div>
+              )}
               <div className="flex items-center justify-between gap-2">
                 <span className="rounded-full bg-[#0F4C81]/8 px-2.5 py-0.5 text-[11px] font-semibold text-[#0F4C81]">
                   {currentWord.unit} · 剩余 {scopedWords.length} 词
@@ -494,7 +562,15 @@ export function VocabTrainer({ vocabProgress, onAskAi }: VocabTrainerProps) {
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => speakEnglishWord(currentWord.word)}
+                    onClick={toggleAccent}
+                    className="rounded-lg bg-zinc-100 px-2 py-1 text-[10px] font-semibold text-zinc-600"
+                    title="切换美音/英音"
+                  >
+                    {accent === 'en-US' ? 'US' : 'UK'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => speakWord(currentWord.word, accent)}
                     className="flex h-8 w-8 items-center justify-center rounded-xl bg-zinc-100 text-zinc-700 active:bg-zinc-200"
                     aria-label="朗读单词发音"
                     title="朗读发音"
@@ -522,7 +598,10 @@ export function VocabTrainer({ vocabProgress, onAskAi }: VocabTrainerProps) {
               </div>
 
               <div
-                onClick={() => setRevealed((r) => !r)}
+                onClick={() => {
+                  if (vocabSwipe.shouldSuppressClick()) return;
+                  setRevealed((r) => !r);
+                }}
                 className="mt-6 cursor-pointer text-center"
               >
                 <div className="break-words text-3xl font-extrabold tracking-tight text-zinc-900">
@@ -637,7 +716,7 @@ export function VocabTrainer({ vocabProgress, onAskAi }: VocabTrainerProps) {
               <div className="flex items-center gap-1">
                 <button
                   type="button"
-                  onClick={() => speakEnglishWord(currentWord.word)}
+                  onClick={() => speakWord(currentWord.word, accent)}
                   className="rounded-xl bg-zinc-100 p-1.5 text-zinc-700"
                   aria-label="朗读单词"
                 >
@@ -794,7 +873,7 @@ export function VocabTrainer({ vocabProgress, onAskAi }: VocabTrainerProps) {
                     <div className="flex shrink-0 items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => speakEnglishWord(item.word)}
+                        onClick={() => speakWord(item.word, accent)}
                         className="rounded-lg p-1 text-zinc-400 hover:text-[#0F4C81]"
                         aria-label={`朗读 ${item.word}`}
                       >

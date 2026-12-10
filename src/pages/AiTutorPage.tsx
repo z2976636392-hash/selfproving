@@ -4,6 +4,7 @@ import {
   ArrowDown,
   ArrowUp,
   BookmarkPlus,
+  Bot,
   Camera,
   Copy,
   FileDown,
@@ -533,8 +534,11 @@ export function AiTutorPage({
 
         {currentMessages.length === 0 && !isStreaming ? (
           <div className="my-auto space-y-5 px-2 py-6 text-center">
+            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full border border-[#0F4C81]/15 bg-[#0F4C81]/6 text-[#0F4C81]">
+              <Bot className="h-5 w-5 stroke-[1.4]" />
+            </div>
             <div>
-              <div className="text-base font-bold tracking-tight text-zinc-900">
+              <div className="font-editorial-serif text-base font-bold tracking-tight text-zinc-900">
                 {currentPersona.name}
               </div>
               <p className="mt-1 text-xs text-zinc-400">

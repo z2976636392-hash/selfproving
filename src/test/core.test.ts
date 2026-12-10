@@ -5,6 +5,9 @@ import JSZip from 'jszip';
 import { MarkdownMath, normalizeMathMarkdown } from '../components/MarkdownMath';
 import { hapticLight, hapticSelection, hapticSuccess } from '../utils/haptics';
 import { syncStatusBarTheme } from '../utils/statusBar';
+import { resolveThemeIsDark } from '../utils/theme';
+import { buildSmoothAreaPath, buildSmoothBezierPath } from '../utils/chartPath';
+import { isSpeechSynthesisSupported, speakWord } from '../utils/pronunciation';
 import {
   exportDatabaseBackup,
   importDatabaseBackup,
@@ -1189,5 +1192,48 @@ describe('常用模型收藏置顶、思考强度滑块映射与 NativeSse 安�
 
   it('isNativeSseAvailable 在非原生环境安全返回 false 不抛错', () => {
     expect(isNativeSseAvailable()).toBe(false);
+  });
+});
+
+describe('Apple Design Award 级质感升级（主题、曲线路径、发音降级）', () => {
+  it('resolveThemeIsDark 正确解析 light / dark / system 及向后兼容 undefined', () => {
+    expect(resolveThemeIsDark(undefined, false)).toBe(false);
+    expect(resolveThemeIsDark(undefined, true)).toBe(false);
+    expect(resolveThemeIsDark('light', true)).toBe(false);
+    expect(resolveThemeIsDark('dark', false)).toBe(true);
+    expect(resolveThemeIsDark('system', false)).toBe(false);
+    expect(resolveThemeIsDark('system', true)).toBe(true);
+  });
+
+  it('buildSmoothBezierPath 与 buildSmoothAreaPath 正确生成三次贝塞尔与闭合面积路径', () => {
+    expect(buildSmoothBezierPath([])).toBe('');
+    expect(buildSmoothBezierPath([{ x: 10, y: 20 }])).toBe('M 10 20');
+    expect(buildSmoothAreaPath([{ x: 10, y: 20 }], 100)).toBe('');
+
+    const pts = [
+      { x: 24, y: 80 },
+      { x: 120, y: 50 },
+      { x: 216, y: 65 },
+      { x: 296, y: 30 },
+    ];
+    const line = buildSmoothBezierPath(pts);
+    expect(line.startsWith('M 24 80 C ')).toBe(true);
+    expect(line.split(' C ').length).toBe(4);
+    expect(line.endsWith('296 30')).toBe(true);
+
+    const area = buildSmoothAreaPath(pts, 110);
+    expect(area.startsWith('M 24 80 C ')).toBe(true);
+    expect(area.endsWith('L 296 110 L 24 110 Z')).toBe(true);
+  });
+
+  it('speakWord 在无 speechSynthesis 环境下安全降级且不抛错', () => {
+    expect(isSpeechSynthesisSupported()).toBe(false);
+    const res = speakWord('resilience', 'en-GB');
+    expect(res).toEqual({
+      supported: false,
+      spoken: false,
+      word: 'resilience',
+      accent: 'en-GB',
+    });
   });
 });

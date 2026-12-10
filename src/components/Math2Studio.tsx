@@ -28,6 +28,7 @@ import {
   MATH_FORMULA_CATEGORIES,
 } from '../data/math2Data';
 import { MarkdownMath } from './MarkdownMath';
+import { buildSmoothAreaPath, buildSmoothBezierPath } from '../utils/chartPath';
 import type {
   AiDraftPayload,
   MathExamRecord,
@@ -841,7 +842,8 @@ export function Math2Studio({
         : padX + (idx / (chronologicalExams.length - 1)) * plotW;
     return { x, y: yForScore(r.totalScore), record: r };
   });
-  const polylineStr = chartPoints.map((p) => `${p.x},${p.y}`).join(' ');
+  const smoothLinePath = buildSmoothBezierPath(chartPoints);
+  const smoothAreaPath = buildSmoothAreaPath(chartPoints, padY + plotH);
 
   return (
     <div className="space-y-3">
@@ -1109,6 +1111,13 @@ export function Math2Studio({
         {chartPoints.length > 0 ? (
           <div className="mt-3 overflow-hidden rounded-xl bg-[#F9F9F7] p-2">
             <svg viewBox={`0 0 ${chartW} ${chartH}`} className="h-32 w-full">
+              <defs>
+                <linearGradient id="math2ScoreGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#0F4C81" stopOpacity="0.22" />
+                  <stop offset="100%" stopColor="#0F4C81" stopOpacity="0.01" />
+                </linearGradient>
+              </defs>
+
               {/* Target Score Dashed Line */}
               <line
                 x1={padX}
@@ -1130,14 +1139,17 @@ export function Math2Studio({
               </text>
 
               {chartPoints.length > 1 && (
-                <polyline
-                  fill="none"
-                  stroke="#0F4C81"
-                  strokeWidth="2.4"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  points={polylineStr}
-                />
+                <>
+                  <path d={smoothAreaPath} fill="url(#math2ScoreGrad)" />
+                  <path
+                    d={smoothLinePath}
+                    fill="none"
+                    stroke="#0F4C81"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </>
               )}
 
               {chartPoints.map((pt) => (
@@ -1145,11 +1157,12 @@ export function Math2Studio({
                   <circle
                     cx={pt.x}
                     cy={pt.y}
-                    r="4"
+                    r="4.2"
                     fill="#FFFFFF"
                     stroke="#0F4C81"
                     strokeWidth="2.2"
                   />
+                  <circle cx={pt.x} cy={pt.y} r="1.4" fill="#0F4C81" />
                   <text
                     x={pt.x}
                     y={Math.max(11, pt.y - 7)}

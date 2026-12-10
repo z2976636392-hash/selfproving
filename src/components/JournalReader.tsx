@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -10,7 +10,6 @@ import {
   Copy,
   Eye,
   EyeOff,
-  Loader2,
   Search,
   Sparkles,
   Star,
@@ -36,7 +35,14 @@ import {
 } from '../utils/journalLoader';
 import { enqueueFlashcardForReview } from '../utils/reviewQueue';
 import { useBackHandler } from '../utils/backHandler';
-import { loadHongbaoshuVocab, speakEnglishWord } from '../utils/vocabLoader';
+import { hapticSelection } from '../utils/haptics';
+import {
+  getSavedAccent,
+  saveAccent,
+  speakWord,
+  type PronunciationAccent,
+} from '../utils/pronunciation';
+import { loadHongbaoshuVocab } from '../utils/vocabLoader';
 
 interface JournalReaderProps {
   journalProgress: EnglishJournalProgress[];
@@ -73,6 +79,67 @@ const STATUS_META: Record<
   },
 };
 
+type ReaderFontSize = 'sm' | 'md' | 'lg';
+type ReaderLineHeight = 'compact' | 'normal' | 'relaxed';
+type ReaderPaperTheme = 'warm' | 'sepia' | 'charcoal';
+
+interface ReaderPrefs {
+  fontSize: ReaderFontSize;
+  lineHeight: ReaderLineHeight;
+  paper: ReaderPaperTheme;
+}
+
+const READER_PREFS_KEY = 'selfproving.reader.prefs.v1';
+
+const PAPER_THEME_META: Record<
+  ReaderPaperTheme,
+  { label: string; bg: string; headerBg: string; text: string; muted: string; border: string }
+> = {
+  warm: {
+    label: '暖白',
+    bg: '#FAF9F5',
+    headerBg: 'rgba(250, 249, 245, 0.95)',
+    text: '#27272A',
+    muted: '#71717A',
+    border: 'rgba(228, 228, 231, 0.85)',
+  },
+  sepia: {
+    label: '羊皮纸',
+    bg: '#F3EBD8',
+    headerBg: 'rgba(243, 235, 216, 0.95)',
+    text: '#3B2F20',
+    muted: '#78664E',
+    border: 'rgba(180, 158, 124, 0.32)',
+  },
+  charcoal: {
+    label: '暖炭夜读',
+    bg: '#181816',
+    headerBg: 'rgba(24, 24, 22, 0.95)',
+    text: '#E6E4DD',
+    muted: '#9A9890',
+    border: 'rgba(255, 255, 255, 0.1)',
+  },
+};
+
+function loadReaderPrefs(): ReaderPrefs {
+  try {
+    const raw = window.localStorage.getItem(READER_PREFS_KEY);
+    if (!raw) return { fontSize: 'md', lineHeight: 'normal', paper: 'warm' };
+    const parsed = JSON.parse(raw) as Partial<ReaderPrefs>;
+    return {
+      fontSize: parsed.fontSize === 'sm' || parsed.fontSize === 'lg' ? parsed.fontSize : 'md',
+      lineHeight:
+        parsed.lineHeight === 'compact' || parsed.lineHeight === 'relaxed'
+          ? parsed.lineHeight
+          : 'normal',
+      paper:
+        parsed.paper === 'sepia' || parsed.paper === 'charcoal' ? parsed.paper : 'warm',
+    };
+  } catch {
+    return { fontSize: 'md', lineHeight: 'normal', paper: 'warm' };
+  }
+}
+
 export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) {
   const [dataset, setDataset] = useState<JournalDataset | null>(null);
   const [hongbaoshuIndex, setHongbaoshuIndex] = useState<Map<string, VocabEntry>>(
@@ -88,7 +155,11 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
 
   // Standalone full-screen reader states
   const [readerTab, setReaderTab] = useState<'article' | 'vocab' | 'sentences' | 'tips'>('article');
-  const [fontSize, setFontSize] = useState<'sm' | 'md' | 'lg'>('md');
+  const [readerPrefs, setReaderPrefs] = useState<ReaderPrefs>(() => loadReaderPrefs());
+  const [showTypographyMenu, setShowTypographyMenu] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [accent, setAccent] = useState<PronunciationAccent>(() => getSavedAccent());
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
   const [blindReadMode, setBlindReadMode] = useState(false);
   const [revealedTranslations, setRevealedTranslations] = useState<Record<number, boolean>>({});
   const [wordLookup, setWordLookup] = useState<{
@@ -141,12 +212,37 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
     return dataset.passages.find((p) => p.id === activePassageId) ?? null;
   }, [dataset, activePassageId]);
 
+  const updateReaderPrefs = (patch: Partial<ReaderPrefs>) => {
+    void hapticSelection();
+    setReaderPrefs((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        window.localStorage.setItem(READER_PREFS_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore
+      }
+      return next;
+    });
+  };
+
+  const toggleAccent = () => {
+    void hapticSelection();
+    const next: PronunciationAccent = accent === 'en-US' ? 'en-GB' : 'en-US';
+    setAccent(next);
+    saveAccent(next);
+  };
+
   useEffect(() => {
     if (!activePassage) return;
     setNoteDraft(progressMap.get(activePassage.id)?.note ?? '');
     setRevealedTranslations({});
     setWordLookup(null);
+    setShowTypographyMenu(false);
+    setScrollProgress(0);
     setReaderTab('article');
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+    }
   }, [activePassage?.id]);
 
   useBackHandler(subTab === 'toolbox' && !activePassage, () => {
@@ -262,16 +358,28 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
 
   const renderInteractiveParagraph = (paragraph: string, paraIdx: number) => {
     const tokens = paragraph.split(/(\s+)/);
-    const sizeCls =
-      fontSize === 'sm'
-        ? 'text-[14px] leading-[1.8]'
-        : fontSize === 'lg'
-          ? 'text-[17.5px] leading-[1.95]'
-          : 'text-[15.5px] leading-[1.86]';
+    const fontSizeCls =
+      readerPrefs.fontSize === 'sm'
+        ? 'text-[14px]'
+        : readerPrefs.fontSize === 'lg'
+          ? 'text-[17.5px]'
+          : 'text-[15.5px]';
+    const lineHeightCls =
+      readerPrefs.lineHeight === 'compact'
+        ? 'leading-[1.65]'
+        : readerPrefs.lineHeight === 'relaxed'
+          ? 'leading-[2.05]'
+          : 'leading-[1.85]';
+    const isCharcoalPaper = readerPrefs.paper === 'charcoal';
 
     return (
       <div key={paraIdx} className="space-y-2.5">
-        <p className={`${sizeCls} font-editorial-serif text-zinc-800 tracking-[0.005em]`}>
+        <p
+          className={`${fontSizeCls} ${lineHeightCls} font-editorial-serif tracking-[0.005em] ${
+            isCharcoalPaper ? 'text-[#E6E4DD]' : ''
+          }`}
+          style={{ color: PAPER_THEME_META[readerPrefs.paper].text }}
+        >
           {tokens.map((tok, i) => {
             if (/^\s+$/.test(tok)) return <Fragment key={i}>{tok}</Fragment>;
             const cleaned = cleanWordToken(tok);
@@ -325,9 +433,24 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
 
   if (!dataset) {
     return (
-      <div className="apple-card flex flex-col items-center justify-center rounded-2xl py-12 text-zinc-500">
-        <Loader2 className="h-6 w-6 animate-spin text-[#0F4C81]" />
-        <p className="mt-2 text-xs">正在加载 25 篇外刊精读离线库...</p>
+      <div className="space-y-2.5" aria-label="正在加载外刊精读库">
+        <div className="apple-card space-y-2.5 rounded-2xl p-4">
+          <div className="flex items-center justify-between">
+            <div className="skeleton-shimmer h-4 w-32 rounded-md" />
+            <div className="skeleton-shimmer h-5 w-16 rounded-full" />
+          </div>
+          <div className="skeleton-shimmer h-1.5 w-full rounded-full" />
+        </div>
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="apple-card space-y-2 rounded-2xl p-3.5">
+            <div className="flex items-center justify-between">
+              <div className="skeleton-shimmer h-3.5 w-20 rounded" />
+              <div className="skeleton-shimmer h-4 w-12 rounded-full" />
+            </div>
+            <div className="skeleton-shimmer h-4 w-4/5 rounded" />
+            <div className="skeleton-shimmer h-3 w-2/3 rounded" />
+          </div>
+        ))}
       </div>
     );
   }
@@ -345,15 +468,34 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
         ? dataset.passages[currentIdx + 1]
         : null;
 
+    const paperMeta = PAPER_THEME_META[readerPrefs.paper];
+    const isCharcoalPaper = readerPrefs.paper === 'charcoal';
+
     return (
-      <div className="fixed inset-0 z-50 mx-auto flex w-full max-w-md flex-col overflow-hidden bg-[#FAF9F5] shadow-2xl safe-top safe-bottom">
+      <div
+        className="fixed inset-0 z-50 mx-auto flex w-full max-w-md flex-col overflow-hidden shadow-2xl transition-colors duration-200 safe-top safe-bottom"
+        style={{ backgroundColor: paperMeta.bg, color: paperMeta.text }}
+      >
         {/* Subtle Paper Fiber Texture Overlay */}
         <div
           aria-hidden="true"
           className="paper-grain-overlay pointer-events-none absolute inset-0 z-0 opacity-[0.028]"
         />
+        {/* 1.5px Top Reading Progress Hairline */}
+        <div className="relative z-20 h-[1.5px] w-full bg-black/[0.06]">
+          <div
+            className="h-full bg-[#0F4C81] transition-[width] duration-150"
+            style={{ width: `${Math.round(scrollProgress * 100)}%` }}
+          />
+        </div>
         {/* Clean Standalone Reader Top Bar */}
-        <header className="relative z-10 shrink-0 space-y-2 border-b border-zinc-200/80 bg-[#FAF9F5]/95 px-3.5 py-2.5 backdrop-blur-md">
+        <header
+          className="relative z-20 shrink-0 space-y-2 border-b px-3.5 py-2.5 backdrop-blur-md"
+          style={{
+            backgroundColor: paperMeta.headerBg,
+            borderColor: paperMeta.border,
+          }}
+        >
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
@@ -377,6 +519,23 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
             </div>
 
             <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  void hapticSelection();
+                  setShowTypographyMenu((v) => !v);
+                }}
+                className={`rounded-lg px-2 py-1 font-editorial-serif text-xs font-bold transition ${
+                  showTypographyMenu
+                    ? 'bg-[#0F4C81] text-white'
+                    : isCharcoalPaper
+                      ? 'bg-white/10 text-zinc-200'
+                      : 'bg-black/[0.05] text-zinc-700'
+                }`}
+                aria-label="排版设置"
+              >
+                Aa
+              </button>
               <button
                 type="button"
                 onClick={() =>
@@ -451,31 +610,13 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
               </button>
             )}
           </div>
-        </header>
 
-        {/* Main Independent Scrollable Canvas */}
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-5">
-          {toastMsg && (
-            <div className="mb-3 rounded-xl bg-zinc-900 px-3 py-1.5 text-center text-xs text-white">
-              {toastMsg}
-            </div>
-          )}
-
-          {readerTab === 'article' && (
-            <div className="space-y-5">
-              <div className="flex items-start justify-between gap-2 border-b border-zinc-200/80 pb-3.5">
-                <div>
-                  <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
-                    <span className="rounded bg-[#0F4C81] px-1.5 py-0.5 font-bold text-white">
-                      {activePassage.examType}
-                    </span>
-                    <span className="text-zinc-500">{activePassage.style}</span>
-                  </div>
-                  <h1 className="font-editorial-serif mt-1.5 text-lg font-bold leading-snug text-zinc-900">
-                    {activePassage.title}
-                  </h1>
-                </div>
-                <div className="flex shrink-0 items-center gap-0.5 rounded-xl border border-zinc-200 bg-white p-0.5 text-[10px]">
+          {/* Apple Books Style Aa Typography Popover */}
+          {showTypographyMenu && (
+            <div className="animate-sheet-up apple-card space-y-2.5 rounded-2xl p-3 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-zinc-500">字号</span>
+                <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/[0.045] p-0.5">
                   {(
                     [
                       { id: 'sm', label: '小' },
@@ -486,10 +627,10 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
                     <button
                       key={sz.id}
                       type="button"
-                      onClick={() => setFontSize(sz.id)}
-                      className={`rounded-lg px-2 py-1 font-semibold transition ${
-                        fontSize === sz.id
-                          ? 'bg-[#0F4C81] text-white'
+                      onClick={() => updateReaderPrefs({ fontSize: sz.id })}
+                      className={`rounded-lg px-3 py-1 text-[11px] font-semibold transition ${
+                        readerPrefs.fontSize === sz.id
+                          ? 'bg-white text-[#0F4C81] shadow-2xs'
                           : 'text-zinc-500'
                       }`}
                     >
@@ -497,6 +638,93 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
                     </button>
                   ))}
                 </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-zinc-500">行距</span>
+                <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/[0.045] p-0.5">
+                  {(
+                    [
+                      { id: 'compact', label: '紧凑' },
+                      { id: 'normal', label: '舒适' },
+                      { id: 'relaxed', label: '宽松' },
+                    ] as const
+                  ).map((lh) => (
+                    <button
+                      key={lh.id}
+                      type="button"
+                      onClick={() => updateReaderPrefs({ lineHeight: lh.id })}
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                        readerPrefs.lineHeight === lh.id
+                          ? 'bg-white text-[#0F4C81] shadow-2xs'
+                          : 'text-zinc-500'
+                      }`}
+                    >
+                      {lh.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-zinc-500">纸色</span>
+                <div className="flex items-center gap-1.5">
+                  {(['warm', 'sepia', 'charcoal'] as const).map((paperKey) => {
+                    const meta = PAPER_THEME_META[paperKey];
+                    const active = readerPrefs.paper === paperKey;
+                    return (
+                      <button
+                        key={paperKey}
+                        type="button"
+                        onClick={() => updateReaderPrefs({ paper: paperKey })}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[10.5px] font-semibold transition ${
+                          active
+                            ? 'border-[#0F4C81] ring-1 ring-[#0F4C81]/30'
+                            : 'border-black/10 opacity-80'
+                        }`}
+                        style={{ backgroundColor: meta.bg, color: meta.text }}
+                      >
+                        {meta.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+        </header>
+
+        {/* Main Independent Scrollable Canvas */}
+        <div
+          ref={scrollContainerRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            const maxScroll = el.scrollHeight - el.clientHeight;
+            setScrollProgress(maxScroll > 0 ? Math.min(1, Math.max(0, el.scrollTop / maxScroll)) : 0);
+          }}
+          className="flex-1 overflow-y-auto overscroll-contain px-4 py-5"
+        >
+          {toastMsg && (
+            <div className="mb-3 rounded-xl bg-zinc-900 px-3 py-1.5 text-center text-xs text-white">
+              {toastMsg}
+            </div>
+          )}
+
+          {readerTab === 'article' && (
+            <div className="space-y-5">
+              <div className="border-b pb-3.5" style={{ borderColor: paperMeta.border }}>
+                <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                  <span className="rounded bg-[#0F4C81] px-1.5 py-0.5 font-bold text-white">
+                    {activePassage.examType}
+                  </span>
+                  <span style={{ color: paperMeta.muted }}>{activePassage.style}</span>
+                </div>
+                <h1
+                  className="font-editorial-serif mt-1.5 text-lg font-bold leading-snug"
+                  style={{ color: paperMeta.text }}
+                >
+                  {activePassage.title}
+                </h1>
               </div>
 
               <div className="space-y-5 pb-16">
@@ -526,7 +754,7 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
                       )}
                       <button
                         type="button"
-                        onClick={() => speakEnglishWord(item.term)}
+                        onClick={() => speakWord(item.term, accent)}
                         className="text-zinc-400 hover:text-[#0F4C81]"
                         aria-label={`朗读 ${item.term}`}
                       >
@@ -712,15 +940,24 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
                   <button
                     type="button"
                     onClick={() =>
-                      speakEnglishWord(
+                      speakWord(
                         wordLookup.result.hongbaoshuMatch?.word ||
                           wordLookup.result.query,
+                        accent,
                       )
                     }
                     className="rounded-full bg-[#0F4C81]/10 p-1.5 text-[#0F4C81]"
                     aria-label="朗读单词"
                   >
                     <Volume2 className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={toggleAccent}
+                    className="rounded-full border border-black/[0.08] bg-[#F6F6F3] px-2 py-0.5 text-[10px] font-semibold text-zinc-600"
+                    title="切换美音/英音"
+                  >
+                    {accent === 'en-US' ? '美 US' : '英 UK'}
                   </button>
                 </div>
                 <button

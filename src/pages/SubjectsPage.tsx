@@ -225,11 +225,14 @@ export function SubjectsPage({
           )}
         </div>
 
-        {/* Sleek Single-Row Subject Selector Pills */}
-        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        {/* Sleek Ring Progress Subject Overview */}
+        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-0.5">
           {enabledSubjects.map((subj) => {
             const pct = computeSubjectMasteryPercent(chapters, subj.id);
             const active = subj.id === selectedSubjectId;
+            const r = 11;
+            const c = 2 * Math.PI * r;
+            const dashOffset = c - (pct / 100) * c;
             return (
               <button
                 key={subj.id}
@@ -238,18 +241,43 @@ export function SubjectsPage({
                   setSelectedSubjectId(subj.id);
                   setShowAddChapter(false);
                 }}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                className={`inline-flex shrink-0 items-center gap-2 rounded-2xl px-3 py-1.5 text-left transition active:scale-95 ${
                   active
                     ? 'bg-zinc-900 text-white shadow-2xs'
-                    : 'bg-white text-zinc-600 ring-1 ring-black/[0.06]'
+                    : 'apple-card text-zinc-700'
                 }`}
               >
-                <span>{subj.shortName}</span>
-                {pct > 0 && (
-                  <span className={`text-[10px] tabular-nums ${active ? 'text-zinc-300' : 'text-zinc-400'}`}>
+                <svg className="h-7 w-7 -rotate-90 shrink-0" viewBox="0 0 28 28">
+                  <circle
+                    cx="14"
+                    cy="14"
+                    r={r}
+                    fill="none"
+                    stroke={active ? 'rgba(255,255,255,0.18)' : 'rgba(113,113,122,0.16)'}
+                    strokeWidth="2.2"
+                  />
+                  <circle
+                    cx="14"
+                    cy="14"
+                    r={r}
+                    fill="none"
+                    stroke={active ? '#FFFFFF' : subj.color || '#0F4C81'}
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeDasharray={c}
+                    strokeDashoffset={dashOffset}
+                  />
+                </svg>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold leading-tight">{subj.shortName}</div>
+                  <div
+                    className={`text-[10px] tabular-nums leading-tight ${
+                      active ? 'text-zinc-300' : 'text-zinc-400'
+                    }`}
+                  >
                     {pct}%
-                  </span>
-                )}
+                  </div>
+                </div>
               </button>
             );
           })}
