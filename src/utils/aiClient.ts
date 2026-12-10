@@ -1,4 +1,5 @@
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { isNativeSseAvailable, streamViaNativeSse } from './nativeSse';
 import type {
   AiConfig,
   AiPersonaId,
@@ -668,24 +669,117 @@ export async function streamChatCompletion(params: {
     reasoningEffort: activeEffort,
   });
 
+  const requestHeaders = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${effectiveConfig.apiKey.trim()}`,
+  };
+  const requestBody = JSON.stringify(streamPayload);
+
+  const thinkParser = createThinkTagParser();
+  let buffer = '';
+  let accumulated = '';
+  let accumulatedReasoning = '';
+
+  const pushReasoning = (delta: string) => {
+    if (!delta) return;
+    accumulatedReasoning += delta;
+    if (accumulated.trim().length === 0) {
+      emitStage('thinking');
+    }
+    params.onReasoningDelta?.(delta, accumulatedReasoning);
+  };
+
+  const pushContent = (delta: string) => {
+    if (!delta) return;
+    // Strip leading blank newline right after </think> when answer starts
+    const normalizedDelta =
+      accumulated.length === 0 && accumulatedReasoning.length > 0
+        ? delta.replace(/^\s*\n/, '')
+        : delta;
+    if (!normalizedDelta) return;
+    accumulated += normalizedDelta;
+    if (accumulated.trim().length > 0) {
+      emitStage('answering');
+    }
+    params.onDelta(normalizedDelta, accumulated);
+  };
+
+  const processParsedSse = (parsed: ReturnType<typeof parseSseChunk>) => {
+    for (const rDelta of parsed.reasoningDeltas) {
+      pushReasoning(rDelta);
+    }
+    for (const delta of parsed.deltas) {
+      const { contentDelta, reasoningDelta } = thinkParser.push(delta);
+      pushReasoning(reasoningDelta);
+      pushContent(contentDelta);
+    }
+  };
+
+  const feedSseText = (text: string): boolean => {
+    buffer += text;
+    const parsed = parseSseChunk(buffer);
+    buffer = parsed.rest;
+    processParsedSse(parsed);
+    return parsed.done;
+  };
+
+  const finalizeSseStream = (): { content: string; reasoning: string } => {
+    // Flush final line when stream closes without a trailing newline, or recover non-SSE JSON body
+    if (buffer.trim()) {
+      if (buffer.trimStart().startsWith('data:')) {
+        const flushedSse = parseSseChunk(`${buffer}\n`);
+        processParsedSse(flushedSse);
+      } else if (!accumulated) {
+        try {
+          const json = JSON.parse(buffer.trim());
+          const messageObj = json?.choices?.[0]?.message;
+          const rawText = extractTextField(messageObj?.content);
+          const apiReasoning =
+            extractTextField(messageObj?.reasoning_content) ||
+            extractTextField(messageObj?.reasoning);
+          return emitNonStreamResult(rawText, apiReasoning);
+        } catch {
+          // Ignore non-JSON trailing noise
+        }
+      }
+    }
+
+    const tail = thinkParser.flush();
+    pushReasoning(tail.reasoningDelta);
+    pushContent(tail.contentDelta);
+
+    return { content: accumulated, reasoning: accumulatedReasoning };
+  };
+
   emitStage('connecting');
+
+  // Prefer native zero-dependency Android SSE plugin to bypass WebView CORS with true streaming
+  if (isNativeSseAvailable()) {
+    await streamViaNativeSse({
+      url: endpoint,
+      headers: requestHeaders,
+      body: requestBody,
+      signal: params.signal,
+      onChunk: (chunk) => {
+        feedSseText(chunk);
+      },
+    });
+    return finalizeSseStream();
+  }
 
   let response: Response;
   try {
     response = await fetch(endpoint, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${effectiveConfig.apiKey.trim()}`,
-      },
-      body: JSON.stringify(streamPayload),
+      headers: requestHeaders,
+      body: requestBody,
       signal: params.signal,
     });
   } catch (err) {
     if ((err as Error)?.name === 'AbortError') {
       throw err;
     }
-    // Native Android fallback: bypass WebView CORS via CapacitorHttp
+    // Native Android fallback: bypass WebView CORS via CapacitorHttp on older APK shells
     if (Capacitor.isNativePlatform()) {
       emitStage('fallback_non_stream');
       const nativePayload = buildCompletionPayload({
@@ -697,10 +791,7 @@ export async function streamChatCompletion(params: {
       });
       const nativeRes = await CapacitorHttp.post({
         url: endpoint,
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${effectiveConfig.apiKey.trim()}`,
-        },
+        headers: requestHeaders,
         data: nativePayload,
       });
       if (nativeRes.status < 200 || nativeRes.status >= 300) {
@@ -745,45 +836,6 @@ export async function streamChatCompletion(params: {
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder('utf-8');
-  const thinkParser = createThinkTagParser();
-  let buffer = '';
-  let accumulated = '';
-  let accumulatedReasoning = '';
-
-  const pushReasoning = (delta: string) => {
-    if (!delta) return;
-    accumulatedReasoning += delta;
-    if (accumulated.trim().length === 0) {
-      emitStage('thinking');
-    }
-    params.onReasoningDelta?.(delta, accumulatedReasoning);
-  };
-
-  const pushContent = (delta: string) => {
-    if (!delta) return;
-    // Strip leading blank newline right after </think> when answer starts
-    const normalizedDelta =
-      accumulated.length === 0 && accumulatedReasoning.length > 0
-        ? delta.replace(/^\s*\n/, '')
-        : delta;
-    if (!normalizedDelta) return;
-    accumulated += normalizedDelta;
-    if (accumulated.trim().length > 0) {
-      emitStage('answering');
-    }
-    params.onDelta(normalizedDelta, accumulated);
-  };
-
-  const processParsedSse = (parsed: ReturnType<typeof parseSseChunk>) => {
-    for (const rDelta of parsed.reasoningDeltas) {
-      pushReasoning(rDelta);
-    }
-    for (const delta of parsed.deltas) {
-      const { contentDelta, reasoningDelta } = thinkParser.push(delta);
-      pushReasoning(reasoningDelta);
-      pushContent(contentDelta);
-    }
-  };
 
   while (true) {
     const { done, value } = await reader.read();
@@ -791,38 +843,11 @@ export async function streamChatCompletion(params: {
       buffer += decoder.decode();
       break;
     }
-    buffer += decoder.decode(value, { stream: true });
-    const parsed = parseSseChunk(buffer);
-    buffer = parsed.rest;
-    processParsedSse(parsed);
-    if (parsed.done) break;
+    const streamDone = feedSseText(decoder.decode(value, { stream: true }));
+    if (streamDone) break;
   }
 
-  // Flush final line when stream closes without a trailing newline, or recover non-SSE JSON body
-  if (buffer.trim()) {
-    if (buffer.trimStart().startsWith('data:')) {
-      const flushedSse = parseSseChunk(`${buffer}\n`);
-      processParsedSse(flushedSse);
-    } else if (!accumulated) {
-      try {
-        const json = JSON.parse(buffer.trim());
-        const messageObj = json?.choices?.[0]?.message;
-        const rawText = extractTextField(messageObj?.content);
-        const apiReasoning =
-          extractTextField(messageObj?.reasoning_content) ||
-          extractTextField(messageObj?.reasoning);
-        return emitNonStreamResult(rawText, apiReasoning);
-      } catch {
-        // Ignore non-JSON trailing noise
-      }
-    }
-  }
-
-  const tail = thinkParser.flush();
-  pushReasoning(tail.reasoningDelta);
-  pushContent(tail.contentDelta);
-
-  return { content: accumulated, reasoning: accumulatedReasoning };
+  return finalizeSseStream();
 }
 
 export async function testAiConnection(config: AiConfig): Promise<string> {

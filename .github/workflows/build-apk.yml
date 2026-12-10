@@ -115,6 +115,10 @@ jobs:
           if [ -d resources/android-res ]; then
             cp -r resources/android-res/* android/app/src/main/res/
           fi
+          if [ -d resources/android-src ]; then
+            mkdir -p android/app/src/main/java
+            cp -r resources/android-src/* android/app/src/main/java/
+          fi
           if [ -f android/app/src/main/res/values/styles.xml ] && ! grep -q "android:windowBackground" android/app/src/main/res/values/styles.xml; then
             sed -i 's|<style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">|<style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">\n        <item name="android:windowBackground">@color/ic_launcher_background</item>|' android/app/src/main/res/values/styles.xml || true
           fi

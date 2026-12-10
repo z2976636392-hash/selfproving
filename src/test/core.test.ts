@@ -30,8 +30,11 @@ import {
   getAiEndpointState,
   patchActiveAiEndpoint,
   switchActiveAiEndpoint,
+  toggleFavoriteModel,
   upsertAiEndpoint,
 } from '../utils/aiEndpoints';
+import { effortToIndex, indexToEffort } from '../components/AiModelControls';
+import { isNativeSseAvailable } from '../utils/nativeSse';
 import { extractDocxText, parseUploadedFile } from '../utils/fileParser';
 import { buildQuizOptions, loadHongbaoshuVocab } from '../utils/vocabLoader';
 import {
@@ -1131,5 +1134,60 @@ describe('触感反馈与状态栏安全降级', () => {
     expect(meta.getAttribute('content')).toBe('#F6F6F3');
 
     meta.remove();
+  });
+});
+
+describe('常用模型收藏置顶、思考强度滑块映射与 NativeSse 安全降级', () => {
+  it('常用模型收藏置顶按端口独立持久化并支持一键取消', () => {
+    const base = {
+      baseUrl: 'https://api1.feiyuapi.top',
+      apiKey: 'sk-1',
+      model: 'gemini-2.5-pro',
+      temperature: 0.4,
+      includeProgressContext: true,
+      availableModels: ['gemini-2.5-pro', 'deepseek-r1', 'gpt-4o'],
+    };
+
+    const withFav1 = toggleFavoriteModel(base, 'deepseek-r1');
+    expect(withFav1.favoriteModels).toEqual(['deepseek-r1']);
+    const withFav2 = toggleFavoriteModel(withFav1, 'gpt-4o');
+    expect(withFav2.favoriteModels).toEqual(['gpt-4o', 'deepseek-r1']);
+
+    // Add second endpoint and verify favoriteModels stays isolated per endpoint
+    const added = upsertAiEndpoint(withFav2, {
+      name: '备用端口',
+      baseUrl: 'https://api.example.com/v1',
+      apiKey: 'sk-2',
+      model: 'claude-3-7-sonnet',
+    });
+    expect(added.nextConfig.favoriteModels).toEqual([]);
+
+    const firstId = added.nextConfig.endpoints![0].id;
+    const back = switchActiveAiEndpoint(added.nextConfig, firstId);
+    expect(back.favoriteModels).toEqual(['gpt-4o', 'deepseek-r1']);
+
+    // Toggle off an existing favorite model
+    const removed = toggleFavoriteModel(back, 'deepseek-r1');
+    expect(removed.favoriteModels).toEqual(['gpt-4o']);
+  });
+
+  it('思考强度索引与档位双向映射准确且边界安全', () => {
+    expect(effortToIndex('auto')).toBe(0);
+    expect(effortToIndex('low')).toBe(1);
+    expect(effortToIndex('medium')).toBe(2);
+    expect(effortToIndex('high')).toBe(3);
+    expect(effortToIndex(undefined)).toBe(0);
+
+    expect(indexToEffort(0)).toBe('auto');
+    expect(indexToEffort(1)).toBe('low');
+    expect(indexToEffort(2)).toBe('medium');
+    expect(indexToEffort(3)).toBe('high');
+    // Clamping out-of-range indices
+    expect(indexToEffort(-1)).toBe('auto');
+    expect(indexToEffort(99)).toBe('high');
+  });
+
+  it('isNativeSseAvailable 在非原生环境安全返回 false 不抛错', () => {
+    expect(isNativeSseAvailable()).toBe(false);
   });
 });

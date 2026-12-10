@@ -142,6 +142,7 @@ export interface AiEndpointProfile {
   apiKey: string;
   model: string;
   availableModels?: string[];
+  favoriteModels?: string[];
   reasoningEffort?: ReasoningEffort;
   temperature?: number;
 }
@@ -154,6 +155,7 @@ export interface AiConfig {
   includeProgressContext: boolean;
   reasoningEffort?: ReasoningEffort;
   availableModels?: string[];
+  favoriteModels?: string[];
   endpoints?: AiEndpointProfile[];
   activeEndpointId?: string;
 }

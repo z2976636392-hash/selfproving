@@ -2,7 +2,7 @@
 
 > 本文档保存在项目根目录 `d:\1\PROJECT_MEMORY.md`，新开对话时先阅读此文件即可 100% 恢复全部背景、偏好、最新进度与已踩坑记录，不会失忆。
 > 每完成一次关键修改，均记入到 `PROJECT_MEMORY.md` 里面。
-> **最后更新**：2026-12-10 21:00
+> **最后更新**：2026-12-10 21:30
 
 ## 1. 用户与产品核心设定
 - **应用名称**：`selfproving`（包名 `com.xjtu.kaoyan.mech`）
@@ -36,6 +36,7 @@
 3. **AI**（`src/pages/AiWorkspacePage.tsx` 统一整合 `AiExplainPage.tsx` 与 `AiTutorPage.tsx`）：
    - 2026-12-10 19:12 改版为参考 Cherry Studio 移动端极简留白布局：**单行极简顶栏**（`src/components/ai/AiTopBar.tsx`，左侧双横杠唤起侧滑抽屉 + 标题下附 `模型(端口)` 快捷弹层 + 右侧模式切换/新对话虚线泡）、**左侧滑出抽屉**（`src/components/ai/AiChatDrawer.tsx`，顶部搜索话题与消息 + 拍题/四科助教快捷入口 + 可折叠话题分组 + 底部接口设置入口）、**大留白对话画布**与**全圆角底部输入盒**（左下角学科/模式芯片、思考强度灯泡 `AiEffortChip`、相机/文件图标，右下角 `+` 菜单与圆形 `↑` 发送按钮）；保留 Markdown 笔记导出、单条重答、多模态拍题/文档解析、错因微调与本地进度摘要联动。
    - 2026-12-10 21:00 完成 **AI 思考进度可视化与响应提速优化**：① `src/utils/aiClient.ts` 新增跨 SSE chunk 流式 `<think>...</think>` 拆解器（`createThinkTagParser` / `splitThinkTags`）与 `onStageChange` 阶段通知，并优化 `buildOpenAiMessages` 对早期轮次图片与 >600 字长文档附件做上下文瘦身；② 新增 `src/components/ai/ThinkingProgressCard.tsx`（实时 0.1s 秒表、阶段文案、呼吸微光圆点、思考区自动平滑滚底、正文输出后自动折叠为摘要条、历史消息统一可折叠卡片）；③ 新增 `src/components/ai/useThrottledAiStream.ts` 对高频 SSE 回调做 55ms 节流批处理并在流结束/中断前立即 flush，降低手机端 KaTeX 重排卡顿。
+  - 2026-12-10 21:30 完成 **模型切换抽屉、滑块思考强度与安卓原生 NativeSse 真流式插件升级**：① `src/components/ai/AiTopBar.tsx` 改用底部半屏抽屉（`.animate-sheet-up` + `useBackHandler` + 顶栏 `ChevronDown`），取消二级 Tab，多端口时顶部横向胶囊直切、按端口独立保存常用模型星标置顶（`favoriteModels`）；② `src/components/AiModelControls.tsx` 将 `AiEffortChip` 及思考强度面板改为 4 档分段式滑动条（`0=默认/auto, 1=低/low, 2=中/medium, 3=高/high`，支持拖动/点击刻度与 `hapticSelection` 触感反馈）；③ 新增零依赖原生插件 `resources/android-src/com/xjtu/kaoyan/mech/NativeSsePlugin.java` 与 `MainActivity.java`，并在 `.github/workflows/build-apk.yml` 自动注入 `android/app/src/main/java/`，`src/utils/nativeSse.ts` + `src/utils/aiClient.ts` 在安卓原生端优先走 `NativeSse` 彻底绕过 WebView CORS 实现真流式吐字与实时思考进度（**注**：`NativeSse` 为原生插件，需安装云端 `build-apk` 新编出的 APK 后生效，旧底座通过 `isNativeSseAvailable()` 安全降级保持原有 `CapacitorHttp` 兜底零报错）。
 4. **复习**（`src/pages/ReviewPage.tsx`）：错题本（拍照/选图压缩存本地、错因筛选、导出 `.md`、点**「讲解变式」**直接带图跳入 AI 讲解举一反三，或点「AI 助教」）+ **按需入队抽背本**（`src/utils/reviewQueue.ts`）。
    - **重要设计约定**：抽背本初始保持 0 条（不预填未学卡片制造 `99+` 焦虑）；只有用户在数二/机械/红宝书/外刊标为「没记住 / 模糊 / 收藏」、在 AI 聊天点「存为卡片」或手动新建卡片时才进入抽背本按艾宾浩斯曲线提醒。
 5. **我的**（`src/pages/SettingsPage.tsx` + `src/components/settings/`）：采用 iOS 设置分组列表 + 独立子页面架构，首页仅保留极简个人报头、近 7 天专注投入柱状图与 2 组 4 项入口菜单（右侧带实时状态/版本/体积摘要），点入各自独立子页面（带返回栏）管理 **AI 多端口接口**（`AiConfigPanel.tsx`，保留 `focusAiSection` 自动直达）、**考研目标与科目**（`GoalSubjectsPanel.tsx`）、**云端热更新 OTA**（`OtaUpdatePanel.tsx`）与 **JSON 备份/图片瘦身**（`BackupStoragePanel.tsx`）。

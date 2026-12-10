@@ -44,6 +44,7 @@ export function getAiEndpointState(aiConfig: AiConfig): {
       apiKey: aiConfig.apiKey.trim(),
       model: aiConfig.model.trim(),
       availableModels: aiConfig.availableModels ?? [],
+      favoriteModels: aiConfig.favoriteModels ?? [],
       reasoningEffort: aiConfig.reasoningEffort ?? 'auto',
       temperature: aiConfig.temperature,
     };
@@ -73,6 +74,7 @@ export function syncAiConfigFromEndpoints(
       apiKey: '',
       model: '',
       availableModels: [],
+      favoriteModels: [],
       reasoningEffort: baseConfig.reasoningEffort ?? 'auto',
       endpoints: [],
       activeEndpointId: '',
@@ -89,6 +91,7 @@ export function syncAiConfigFromEndpoints(
     model: active.model,
     temperature: active.temperature ?? baseConfig.temperature,
     availableModels: active.availableModels ?? [],
+    favoriteModels: active.favoriteModels ?? [],
     reasoningEffort: active.reasoningEffort ?? baseConfig.reasoningEffort ?? 'auto',
     endpoints,
     activeEndpointId: active.id,
@@ -104,6 +107,7 @@ export function upsertAiEndpoint(
     apiKey: string;
     model: string;
     availableModels?: string[];
+    favoriteModels?: string[];
     reasoningEffort?: ReasoningEffort;
     temperature?: number;
   },
@@ -134,6 +138,9 @@ export function upsertAiEndpoint(
     availableModels:
       input.availableModels ??
       (existingIndex >= 0 ? endpoints[existingIndex].availableModels : []),
+    favoriteModels:
+      input.favoriteModels ??
+      (existingIndex >= 0 ? endpoints[existingIndex].favoriteModels : []),
     reasoningEffort:
       input.reasoningEffort ??
       (existingIndex >= 0
@@ -194,7 +201,7 @@ export function patchActiveAiEndpoint(
   patch: Partial<
     Pick<
       AiEndpointProfile,
-      'model' | 'availableModels' | 'reasoningEffort' | 'temperature'
+      'model' | 'availableModels' | 'favoriteModels' | 'reasoningEffort' | 'temperature'
     >
   >,
 ): AiConfig {
@@ -213,4 +220,18 @@ export function patchActiveAiEndpoint(
     ep.id === activeEndpoint.id ? updated : ep,
   );
   return syncAiConfigFromEndpoints(aiConfig, nextEndpoints, activeEndpoint.id);
+}
+
+export function toggleFavoriteModel(
+  aiConfig: AiConfig,
+  modelId: string,
+): AiConfig {
+  const trimmed = modelId.trim();
+  if (!trimmed) return aiConfig;
+  const current = aiConfig.favoriteModels ?? [];
+  const exists = current.includes(trimmed);
+  const nextFavorites = exists
+    ? current.filter((m) => m !== trimmed)
+    : [trimmed, ...current];
+  return patchActiveAiEndpoint(aiConfig, { favoriteModels: nextFavorites });
 }
