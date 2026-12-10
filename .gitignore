@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.vite/
+*.local
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+*.keystore
+*.jks
+*.mp4
+*.tsbuildinfo
+/android/

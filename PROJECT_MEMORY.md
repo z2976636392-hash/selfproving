@@ -1,0 +1,57 @@
+# selfproving 项目记忆档案（新对话快速接手指南）
+
+> 本文档保存在项目根目录 `d:\1\PROJECT_MEMORY.md`，新开对话时先阅读此文件即可 100% 恢复全部背景、偏好、最新进度与已踩坑记录，不会失忆。
+>
+> **最后更新**：2026-12-10 13:13
+
+## 1. 用户与产品核心设定
+- **应用名称**：`selfproving`（包名 `com.xjtu.kaoyan.mech`）
+- **目标院校与专业（个人自用版 App 内保留）**：西安交通大学 · 机械工程（专硕）
+  - **对外宣传视频/演示偏好**：对外展示视频中**禁止出现西安交大 / 西交大 / 802 等院校字样**，统一定位为「专为数二、英二、机械工程专硕备考打造」，片头写「我用 Antigravity 制作了...」，画面底部小字写「此视频由 Antigravity 生成」。
+- **初试日期**：`2027-12-19`
+- **备考科目**：数学二（高数 + 线代）、英语二、机械设计基础（机械原理 + 机械设计）、思想政治理论（通用统考模板，支持在设置页自由增删与显隐）
+- **架构原则**：离线优先（Offline-First），无自建后端、无需账号登录；所有学习数据、错题图片、聊天记录与 API Key 仅存于手机本地 IndexedDB（Dexie.js），支持全量 JSON 备份导入导出。**电脑关机后手机端所有离线功能、AI 对话（直连中转站）及云端热更新均可完全独立运行。**
+- **AI 接口偏好**：默认全部留空（不硬编码默认服务商），由用户在「我的 → AI 助教接口配置」自行填写 OpenAI 兼容接口（实测已连通 `https://api1.feiyuapi.top`）、API Key 与模型。
+
+## 2. 本机环境与构建约束
+- **操作系统**：Windows（PowerShell 5.1 默认禁止 `.ps1` 脚本，所有命令必须用 `npm.cmd` / `npx.cmd`）。
+- **已装工具**：Node.js v26、Python 3.13（含 `PIL` / `cv2` / `numpy` / `playwright`，Playwright 需用 `channel="msedge"` 启动本机 Edge）、`ffmpeg` / `ffprobe`、**Git (MinGit v2.56) + GitHub CLI `gh` v2.106**（已登录 `z2976636392-hash` 并配置好 `gh auth setup-git`，`d:\1` 已绑定远端 `origin/main`）；未装本地 Android SDK / Android Studio。
+- **打包与发布路径**：本地 `d:\1` 改完通过 `npm.cmd run test && npm.cmd run build` 后，直接一条 `git add -A && git commit && git push origin main` 一次性推送至 GitHub 仓库 `z2976636392-hash/selfproving`，触发 `.github/workflows/build-apk.yml` 云端构建（`.gitignore` 已屏蔽 `*.mp4`、`android/`、`node_modules/`、`dist/`）：
+  - `publish-ota`：约 25–30 秒自动执行 `npm ci && npm run build`，打包 `dist.zip` + 带小写 SHA-256 `checksum` 的 `version.json` 发布到滚动 Release `ota-latest`。
+  - `build-apk`：自动执行 `npx cap add android && npx cap sync android && ./gradlew assembleDebug` 产出 `selfproving-debug.apk`（若偶发 Maven Central `429 Too Many Requests` 限流不影响 `publish-ota`，重跑即可）。
+- **更新方式**：手机已安装带 `@capgo/capacitor-updater` 的底座 APK（`v1.0.8`），并已通过 `publish-ota` 推送最新公式修复热更新包。以后改动前端代码只需上传修改的 `src/`（如改了依赖需同步上传 `package.json` + `package-lock.json`）到 GitHub，手机内点击「立即热更」即可免重装 APK 升级。
+
+## 3. 六大底部栏目与核心功能
+1. **今日**（`src/pages/DashboardPage.tsx`）：考研倒计时、**基于系统时间戳的防锁屏/切后台番茄计时器**（`src/utils/pomodoroStorage.ts`，完成震动与提示音）、**12 周专注热力图与连续打卡统计**、今日任务清单（支持昨日未完成一键顺延、明日顺延与常用学习模板导入）、到期复习提醒。
+2. **考纲**（`src/pages/SubjectsPage.tsx`）：
+   - **数二**（`src/components/Math2Studio.tsx`）：公式结论（45 张，来源 `d:\purge\kaoyan\考研数学二_公式概念速查大全.md` → `src/data/math2Handbook.json`）、套路方法（内置 10 套 + 自定义）、模考真题（180 分钟计时 + 分数走势 SVG + 失分模块排行）、考纲章节。
+   - **英二**（`src/components/VocabTrainer.tsx`）：2027 考研英语红宝书全量 **6,551 词 / 59 单元** 懒加载离线库（来源 `d:\purge\kaoyan\hongbaoshu\2027考研英语红宝书_全部单词释义.md` → `src/data/hongbaoshu.json`），支持闪卡速刷、四选一测验、全书搜索与生词本。
+   - **机械**（`src/components/MechStudio.tsx`）：机械原理 **26 卡** + 机械设计 **39 卡**（共 65 张知识点记忆卡，来源 `d:\runse\机械原理-知识点与公式记忆卡.md` & `d:\runse\机械设计-知识点与公式记忆卡.md` → `src/data/mechCards.json`）、考纲章节。
+   - **政治**及自定义科目：章节知识树与掌握度打卡。
+3. **复习**（`src/pages/ReviewPage.tsx`）：错题本（拍照/选图压缩存本地、**按错因筛选**、一键导出 Markdown 错题清单、支持点**「讲解变式」**直接带题图跳入 AI 讲解举一反三，或点「AI 助教」）+ **按需入队抽背本**（`src/utils/reviewQueue.ts`）。
+   - **重要设计约定**：抽背本初始保持 0 条（不预填未学卡片制造 `99+` 焦虑）；只有用户在数二/机械/红宝书刷卡时标为「没记住 / 模糊 / 收藏」、在 AI 聊天点「存为卡片」或手动新建卡片时才进入抽背本按艾宾浩斯曲线提醒。
+4. **AI讲解**（`src/pages/AiExplainPage.tsx`）：独立拍题/传文件/打字多轮讲解栏目；采用全屏独立滚动布局（顶栏板块/模式/端口/模型/思考常驻、下拉浮层不挤占消息、长对话支持「回到底部」悬浮按钮）；支持拍照、相册选图、本地离线解析 PDF/Word/TXT/MD/代码、**整段/单条 Markdown 笔记导出**（`src/utils/noteExport.ts`）、**单条重答**、存入错题本并即时微调错因标签，并接收来自错题本的「讲解变式」直跳。
+5. **AI助教**（`src/pages/AiTutorPage.tsx`）：数二/英二/机械/规划四角色导师（系统提示词均定义在 `src/utils/aiClient.ts`），同样采用顶栏常驻 + 独立消息滚动布局，顶部集成端口/模型/四档思考强度浮层切换（`src/components/AiModelControls.tsx`），支持**整段/单条 Markdown 笔记导出**、**单条重答**、折叠展示 `reasoning_content`，支持勾选附带本地实时备考进度摘要；底层 `parseSseChunk` 与流式解析兼容 `content` 数组分片、`message` 回退与尾行刷新。
+6. **我的**（`src/pages/SettingsPage.tsx`）：近 7 天专注统计、**AI 多端口接口配置**（`src/utils/aiEndpoints.ts`，支持同时保存多个 OpenAI 兼容端口、独立缓存各端口 Key 与模型列表、旧单端口无损迁移、一键自由切换与增删）、云端热更新（OTA）控制面板、考研目标与科目管理、全量 JSON 备份恢复、**图片体积监控与瘦身工具**（`src/utils/storageCleaner.ts`，统计错题图/对话图/文字占用，支持批量无损瘦身大图与清理 30 天前对话图且保留文字与错题）。
+
+## 4. 已解决的关键技术坑（切勿回退）
+- **KaTeX 版本必须锁定 `^0.16.47`**（`package.json`）：`rehype-katex@7.0.1` 依赖 `katex@^0.16.0`（输出 `.base` / `.strut`）；若升到 `katex@0.19.x` 会把 CSS 类名改为 `.katex-base` / `.katex-strut`，导致全应用公式样式错配失效。目前已统一去重为单一 `katex@0.16.47`。
+- **全面数学公式预处理 `normalizeMathMarkdown()`**（`src/components/MarkdownMath.tsx`）：采用字符级扫描器，在严格保护围栏代码块、行内代码和已有 `$...$` 的前提下，自动规范单行/多行/行内嵌 `$$...$$`、`\[...\]`、`\(...\)`、粗体包裹公式以及裸 `\begin{aligned}...\end{aligned}` 等环境，且 `rehype-katex` 启用 `{ strict: false, throwOnError: false }`；配合消息气泡 `min-w-0 overflow-x-hidden` 与 `.katex-display` 手机端横向平滑滚动，彻底根治大模型输出 `\[...\]`/`\(...\)` 漏渲染或撑破气泡问题。
+- **机械记忆卡排版修复**（`src/data/mechCards.json`）：已修复 `mech-p-16` 4 空格误触发代码块、`mech-p-18`/`mech-p-26` 表格 `<br>` 原样裸露、`mech-p-19` 加粗未闭合，并将 `mech-d-24`/`mech-d-25` 齿轮弯曲/接触超长公式升格为可横向滑动的块级公式。全量 65 张机械卡 + 45 张数二卡均已写入 `src/test/core.test.ts` 回归测试（0 报错、0 裸 `$`、0 溢出）。
+- **Dexie 数据库版本**：当前为 `version(5)`（`src/db/database.ts`），含 14 张表（`v5` upgrade 负责一次性清理早期自动预填且未背过的旧默认卡片）。
+- **安卓 WebView 防跨域**：中转站（如 `feiyuapi.top`）可能未配置 CORS；`src/utils/aiClient.ts` 在安卓原生环境自动对 `/models`、连通性测试及 `fetch` 失败时的对话走 `CapacitorHttp`，且裸域名自动补 `/v1`。
+- **热更新强校验**：`@capgo/capacitor-updater@9.x` 强制要求 `download({ url, version, checksum })` 传入 `dist.zip` 的小写 SHA-256 校验码，且启动必须调用 `notifyAppReady()`；默认国内镜像 `https://ghfast.top/` 并带多镜像自动兜底（`src/utils/otaUpdater.ts`）。
+- **GitHub Actions 环境**：Capacitor 9 要求 `node-version: '24'`，Gradle 构建使用 Java 21，且 `AndroidManifest.xml` 需保留 `android:usesCleartextTraffic="true"`。
+- **Markdown 表格内公式**：`MarkdownMath.tsx` 启用 `remark-gfm` + `remark-math` + `rehype-katex`，所有导入的 Markdown 表格里数学公式中的竖线 `|` 已统一转为 `\vert `，防止 GFM 误拆单元格。
+
+## 5. 产品宣传视频成品（已完成）
+- **成片路径**：`d:\1\selfproving_软件介绍_1080p.mp4`（1920×1080 / 30fps / 66.5 秒 / 8.42 MB / 124 BPM 纯轻快极简电子节拍，无语音旁白）。
+- **风格与内容**：1:1 复刻用户指定的 Google/Antigravity 黑白高对比动效模板，包含：暗黑衬线荧光笔开场、纯白 4 模块选单、macOS 像素 Logo 终端与红绿代码 Diff、520 粒子真 3D 旋转星云 + 7 卫星轨道节点、浏览器 3 智能体拖拽拉框 + KPI 跳涨、横推镜头入 Antigravity 2×2 拖拽画布、2×2 工程动效四宫格（3D 蓝块 / CAD 蓝图 / 信号路由 / 5 色进度条）、10×5 四色马赛克转场、纯白贝塞尔架构图、15.4 秒 7 模块实机展示时间轴、LED 金色跑马灯四连大字、3D 等轴叠层玻璃片尾。
+- **注意**：上传代码到 GitHub 时**不要上传 `*.mp4` 视频文件**。
+
+## 6. 常用本地校验命令
+```powershell
+npm.cmd run test      # 运行 Vitest 单元测试（当前 21/21 通过，含 110 张公式卡、防锁屏计时、热力图、笔记导出与图片瘦身测试）
+npm.cmd run build     # TypeScript 检查 + Vite 生产构建
+npx.cmd cap sync android
+```
