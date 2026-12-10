@@ -9,6 +9,19 @@ import { resolveThemeIsDark } from '../utils/theme';
 import { buildSmoothAreaPath, buildSmoothBezierPath } from '../utils/chartPath';
 import { isSpeechSynthesisSupported, speakWord } from '../utils/pronunciation';
 import {
+  clearToastListenersForTest,
+  showGlobalToast,
+  subscribeGlobalToast,
+  type ToastPayload,
+} from '../utils/toastBus';
+import {
+  getAmbientAudioState,
+  setAmbientPreset,
+  setAmbientVolume,
+  startAmbientAudio,
+  stopAmbientAudio,
+} from '../utils/ambientAudio';
+import {
   exportDatabaseBackup,
   importDatabaseBackup,
   initializeDatabase,
@@ -1235,5 +1248,57 @@ describe('Apple Design Award 级质感升级（主题、曲线路径、发音降
       word: 'resilience',
       accent: 'en-GB',
     });
+  });
+});
+
+describe('最终工艺收官升级（toastBus 与 ambientAudio 安全降级）', () => {
+  it('toastBus 支持订阅、发布、空消息忽略与取消订阅', () => {
+    clearToastListenersForTest();
+    const received: ToastPayload[] = [];
+    const unsub = subscribeGlobalToast((payload) => {
+      received.push(payload);
+    });
+
+    showGlobalToast('   ');
+    expect(received.length).toBe(0);
+
+    showGlobalToast('代码已复制', 'success');
+    showGlobalToast('网络波动', 'error');
+    expect(received.length).toBe(2);
+    expect(received[0].message).toBe('代码已复制');
+    expect(received[0].tone).toBe('success');
+    expect(received[1].message).toBe('网络波动');
+    expect(received[1].tone).toBe('error');
+
+    unsub();
+    showGlobalToast('取消后不应收到', 'info');
+    expect(received.length).toBe(2);
+    clearToastListenersForTest();
+  });
+
+  it('ambientAudio 在无 AudioContext 环境下安全降级并正确维护状态', () => {
+    const initial = getAmbientAudioState();
+    expect(initial.supported).toBe(false);
+    expect(initial.preset).toBe('off');
+    expect(initial.isPlaying).toBe(false);
+
+    const s1 = startAmbientAudio('rain');
+    expect(s1.supported).toBe(false);
+    expect(s1.preset).toBe('rain');
+    expect(s1.isPlaying).toBe(false);
+
+    const s2 = setAmbientPreset('library');
+    expect(s2.preset).toBe('library');
+    expect(s2.isPlaying).toBe(false);
+
+    const s3 = setAmbientVolume(0.75);
+    expect(s3.volume).toBe(0.75);
+
+    const s4 = setAmbientVolume(2);
+    expect(s4.volume).toBe(1);
+
+    const s5 = stopAmbientAudio();
+    expect(s5.preset).toBe('off');
+    expect(s5.isPlaying).toBe(false);
   });
 });

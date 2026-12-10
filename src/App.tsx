@@ -6,6 +6,7 @@ import { ArrowDownToLine, Loader2, X } from 'lucide-react';
 import { db, ensureDatabaseReady } from './db/database';
 import { createDefaultOtaConfig, createDefaultSettings } from './db/seedData';
 import { BottomNav, type TabKey } from './components/BottomNav';
+import { DynamicToast } from './components/DynamicToast';
 import { DashboardPage } from './pages/DashboardPage';
 import { SubjectsPage } from './pages/SubjectsPage';
 import { ReviewPage } from './pages/ReviewPage';
@@ -13,6 +14,7 @@ import { AiWorkspacePage, type AiWorkspaceMode } from './pages/AiWorkspacePage';
 import { SettingsPage } from './pages/SettingsPage';
 import type { AiDraftPayload, ExplainDraftPayload } from './types/models';
 import { dispatchBackAction } from './utils/backHandler';
+import { showGlobalToast } from './utils/toastBus';
 import { initNativeStatusBar, isNativePlatform } from './utils/nativeBridge';
 import { syncStatusBarTheme } from './utils/statusBar';
 import { resolveThemeIsDark } from './utils/theme';
@@ -39,11 +41,9 @@ export default function App() {
   const [availableOta, setAvailableOta] = useState<OtaCheckResult | null>(null);
   const [applyingOta, setApplyingOta] = useState(false);
   const [otaBannerErr, setOtaBannerErr] = useState<string | null>(null);
-  const [exitToastVisible, setExitToastVisible] = useState(false);
   const autoCheckedOtaRef = useRef(false);
   const activeTabRef = useRef<TabKey>(activeTab);
   const lastBackPressRef = useRef(0);
-  const exitToastTimerRef = useRef<number | null>(null);
   activeTabRef.current = activeTab;
 
   useEffect(() => {
@@ -73,13 +73,7 @@ export default function App() {
         void CapacitorApp.exitApp();
       } else {
         lastBackPressRef.current = now;
-        setExitToastVisible(true);
-        if (exitToastTimerRef.current) {
-          window.clearTimeout(exitToastTimerRef.current);
-        }
-        exitToastTimerRef.current = window.setTimeout(() => {
-          setExitToastVisible(false);
-        }, 2000);
+        showGlobalToast('再按一次退出应用', 'info');
       }
     }).then((handle) => {
       if (cancelled) {
@@ -91,9 +85,6 @@ export default function App() {
     return () => {
       cancelled = true;
       if (listenerHandle) void listenerHandle.remove();
-      if (exitToastTimerRef.current) {
-        window.clearTimeout(exitToastTimerRef.current);
-      }
     };
   }, []);
 
@@ -219,10 +210,15 @@ export default function App() {
   return (
     <div className={isChatTab ? 'h-[100dvh] overflow-hidden bg-zinc-200/60' : 'min-h-[100dvh] bg-zinc-200/60'}>
       <div
-        className={`mx-auto w-full max-w-md bg-[#F6F6F3] shadow-xl safe-top ${
+        className={`relative mx-auto w-full max-w-md bg-[#F6F6F3] shadow-xl safe-top ${
           isChatTab ? 'flex h-full flex-col overflow-hidden' : 'min-h-[100dvh]'
         }`}
       >
+        <div
+          aria-hidden="true"
+          className="top-edge-feather pointer-events-none fixed left-0 right-0 top-[env(safe-area-inset-top,0px)] z-30 mx-auto h-5 max-w-md"
+        />
+        <DynamicToast />
         <main
           className={
             isChatTab
@@ -274,6 +270,14 @@ export default function App() {
             </div>
           )}
 
+          <div
+            key={activeTab}
+            className={
+              isChatTab
+                ? 'animate-tab-enter flex min-h-0 flex-1 flex-col overflow-hidden'
+                : 'animate-tab-enter'
+            }
+          >
           {activeTab === 'dashboard' && (
             <DashboardPage
               settings={settings}
@@ -361,13 +365,8 @@ export default function App() {
               onClearFocusAiSection={() => setFocusAiSettings(false)}
             />
           )}
-        </main>
-
-        {exitToastVisible && (
-          <div className="pointer-events-none fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full bg-zinc-900/90 px-4 py-1.5 text-xs font-medium text-white shadow-lg">
-            再按一次退出应用
           </div>
-        )}
+        </main>
 
         <BottomNav
           activeTab={activeTab}

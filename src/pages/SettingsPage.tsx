@@ -162,7 +162,7 @@ export function SettingsPage({
   if (activeSection) {
     const meta = SECTION_META[activeSection];
     return (
-      <div className="space-y-3.5 pb-28">
+      <div key={activeSection} className="animate-page-push space-y-3.5 pb-28">
         <header className="flex items-center gap-2.5 pt-1">
           <button
             type="button"

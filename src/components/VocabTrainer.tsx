@@ -379,7 +379,9 @@ export function VocabTrainer({ vocabProgress, onAskAi }: VocabTrainerProps) {
           <div className="text-right">
             <div className="text-[10px] text-zinc-400">今日已刷</div>
             <div className="text-xl font-extrabold text-zinc-900 tabular-nums">
-              {todayReviewedCount}
+              <span key={todayReviewedCount} className="animate-num-pop">
+                {todayReviewedCount}
+              </span>
               <span className="ml-0.5 text-[11px] font-medium text-zinc-400">词</span>
             </div>
           </div>

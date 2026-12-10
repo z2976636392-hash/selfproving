@@ -14,6 +14,7 @@ import {
 import { db } from '../db/database';
 import { getTodayDateKey } from '../db/seedData';
 import { MarkdownMath } from '../components/MarkdownMath';
+import { ImageLightbox } from '../components/ImageLightbox';
 import {
   ERROR_REASONS,
   type AiDraftPayload,
@@ -31,6 +32,7 @@ import {
   isNativePlatform,
 } from '../utils/nativeBridge';
 import { hapticSelection } from '../utils/haptics';
+import { showGlobalToast } from '../utils/toastBus';
 import { useSwipeCard } from '../utils/useSwipeCard';
 import { formatMistakesAsMarkdown } from '../utils/noteExport';
 import {
@@ -76,7 +78,6 @@ export function ReviewPage({
   const [subjectFilter, setSubjectFilter] = useState<string>('all');
   const [reasonFilter, setReasonFilter] = useState<'all' | ErrorReason>('all');
   const [onlyDueMistakes, setOnlyDueMistakes] = useState(false);
-  const [exportToast, setExportToast] = useState<string | null>(null);
 
   // Mistake creation modal state
   const [showAddMistake, setShowAddMistake] = useState(false);
@@ -99,9 +100,6 @@ export function ReviewPage({
   useBackHandler(showAddMistake || showAddCard, () => {
     setShowAddMistake(false);
     setShowAddCard(false);
-  });
-  useBackHandler(Boolean(previewImage), () => {
-    setPreviewImage(null);
   });
   const [cSubjectId, setCSubjectId] = useState<string>('english2');
   const [cCategory, setCCategory] = useState('英语二高频词');
@@ -146,12 +144,12 @@ export function ReviewPage({
       'text/markdown;charset=utf-8',
       '导出错题复盘清单',
     );
-    setExportToast(
+    showGlobalToast(
       res.method === 'share'
         ? `已导出 ${filteredMistakes.length} 道错题笔记`
         : `已下载错题清单（${filteredMistakes.length} 道）`,
+      'success',
     );
-    setTimeout(() => setExportToast(null), 2600);
   };
 
   const subjectScopedCards = useMemo(() => {
@@ -392,12 +390,6 @@ export function ReviewPage({
               </button>
             </div>
           </div>
-
-          {exportToast && (
-            <div className="rounded-xl bg-zinc-900 px-3 py-1.5 text-center text-xs text-white">
-              {exportToast}
-            </div>
-          )}
 
           {showAddMistake && (
             <form
@@ -968,18 +960,11 @@ export function ReviewPage({
       )}
 
       {/* Fullscreen Image Lightbox */}
-      {previewImage && (
-        <div
-          onClick={() => setPreviewImage(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
-        >
-          <img
-            src={previewImage}
-            alt="放大查看"
-            className="max-h-[85vh] max-w-full rounded-xl object-contain"
-          />
-        </div>
-      )}
+      <ImageLightbox
+        src={previewImage}
+        alt="错题图片放大查看"
+        onClose={() => setPreviewImage(null)}
+      />
     </div>
   );
 }

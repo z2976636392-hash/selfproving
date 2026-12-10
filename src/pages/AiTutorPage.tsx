@@ -44,6 +44,7 @@ import {
   exportTextFile,
   isNativePlatform,
 } from '../utils/nativeBridge';
+import { showGlobalToast } from '../utils/toastBus';
 import {
   formatConversationAsMarkdown,
   formatSingleNoteAsMarkdown,
@@ -118,7 +119,6 @@ export function AiTutorPage({
     updateStreamingReasoning,
   } = useThrottledAiStream();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const scrollAreaRef = useRef<HTMLDivElement | null>(null);
@@ -168,7 +168,7 @@ export function AiTutorPage({
     if (!el) return;
     const distanceToBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
     stickToBottomRef.current = distanceToBottom < 96;
-    setShowScrollBottom(distanceToBottom > 180);
+    setShowScrollBottom(distanceToBottom > 140);
   };
 
   const scrollToBottom = () => {
@@ -178,8 +178,7 @@ export function AiTutorPage({
   };
 
   const showToast = (msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 2600);
+    showGlobalToast(msg, 'success');
   };
 
   const handleAttachPhoto = async () => {
@@ -657,7 +656,10 @@ export function AiTutorPage({
                     startedAt={streamStartedAt}
                   />
                   {streamingContent && (
-                    <MarkdownMath content={streamingContent} className="text-xs" />
+                    <div className="relative">
+                      <MarkdownMath content={streamingContent} className="text-xs" />
+                      <span aria-hidden="true" className="streaming-cursor" />
+                    </div>
                   )}
                 </div>
               </div>
@@ -671,11 +673,6 @@ export function AiTutorPage({
           </div>
         )}
 
-        {toastMsg && (
-          <div className="rounded-xl bg-zinc-900 px-3 py-1.5 text-center text-xs text-white">
-            {toastMsg}
-          </div>
-        )}
         <div ref={bottomRef} />
         </div>
 
@@ -684,10 +681,9 @@ export function AiTutorPage({
             type="button"
             onClick={scrollToBottom}
             aria-label="回到底部"
-            className="apple-card absolute bottom-3 right-1 z-20 inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold text-[#0F4C81] shadow-md active:scale-95"
+            className="animate-fade-in absolute bottom-3 right-2 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.08] bg-white/80 text-[#0F4C81] shadow-md backdrop-blur-xl transition active:scale-90"
           >
-            <ArrowDown className="h-3.5 w-3.5" />
-            回到底部
+            <ArrowDown className="h-4 w-4" />
           </button>
         )}
       </div>

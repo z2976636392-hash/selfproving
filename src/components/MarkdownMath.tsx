@@ -1,7 +1,11 @@
+import { useRef, useState, type ComponentPropsWithoutRef } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
+import { Check, Copy } from 'lucide-react';
+import { hapticLight } from '../utils/haptics';
+import { showGlobalToast } from '../utils/toastBus';
 
 const RAW_MATH_ENVS = new Set([
   'aligned',
@@ -349,6 +353,52 @@ export function normalizeMathMarkdown(raw: string): string {
   return out;
 }
 
+function CodeBlockPre({ children, ...props }: ComponentPropsWithoutRef<'pre'>) {
+  const preRef = useRef<HTMLPreElement | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = async () => {
+    const raw = preRef.current?.innerText ?? preRef.current?.textContent ?? '';
+    const text = raw.replace(/\n$/, '');
+    if (!text) return;
+    try {
+      await navigator.clipboard?.writeText(text);
+    } catch {
+      // Fallback ignored if clipboard unavailable
+    }
+    setCopied(true);
+    void hapticLight();
+    showGlobalToast('代码已复制', 'success');
+    window.setTimeout(() => setCopied(false), 1500);
+  };
+
+  return (
+    <div className="group relative my-2">
+      <button
+        type="button"
+        onClick={() => void handleCopy()}
+        aria-label="复制代码"
+        className="absolute right-2 top-2 z-10 inline-flex items-center gap-1 rounded-lg border border-white/15 bg-zinc-800/80 px-2 py-1 text-[10px] font-medium text-zinc-200 backdrop-blur-md transition hover:bg-zinc-700/90 active:scale-95"
+      >
+        {copied ? (
+          <>
+            <Check className="h-3 w-3 text-emerald-400" />
+            <span>✓</span>
+          </>
+        ) : (
+          <>
+            <Copy className="h-3 w-3" />
+            <span>复制</span>
+          </>
+        )}
+      </button>
+      <pre ref={preRef} {...props}>
+        {children}
+      </pre>
+    </div>
+  );
+}
+
 interface MarkdownMathProps {
   content: string;
   className?: string;
@@ -363,6 +413,7 @@ export function MarkdownMath({ content, className = '' }: MarkdownMathProps) {
         remarkPlugins={[remarkGfm, remarkMath]}
         rehypePlugins={[[rehypeKatex, { strict: false, throwOnError: false }]]}
         components={{
+          pre: CodeBlockPre,
           table: ({ children }) => (
             <div className="my-2 overflow-x-auto rounded-xl border border-slate-200/80 bg-white">
               <table className="w-full border-collapse text-left text-xs">

@@ -46,6 +46,7 @@ import {
   streamChatCompletion,
   validateAiConfig,
 } from '../utils/aiClient';
+import { showGlobalToast } from '../utils/toastBus';
 import {
   ACCEPTED_UPLOAD_TYPES,
   formatFileSize,
@@ -137,7 +138,6 @@ export function AiExplainPage({
     updateStreamingReasoning,
   } = useThrottledAiStream();
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [lastSavedMistakeId, setLastSavedMistakeId] = useState<string | null>(null);
   const [previewImage, setPreviewImage] = useState<string | null>(null);
 
@@ -223,7 +223,7 @@ export function AiExplainPage({
     if (!el) return;
     const distanceToBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
     stickToBottomRef.current = distanceToBottom < 96;
-    setShowScrollBottom(distanceToBottom > 180);
+    setShowScrollBottom(distanceToBottom > 140);
   };
 
   const scrollToBottom = () => {
@@ -233,8 +233,7 @@ export function AiExplainPage({
   };
 
   const showToast = (msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 2600);
+    showGlobalToast(msg, 'success');
   };
 
   const handleTakePhoto = async () => {
@@ -840,7 +839,10 @@ export function AiExplainPage({
                     startedAt={streamStartedAt}
                   />
                   {streamingContent && (
-                    <MarkdownMath content={streamingContent} className="text-xs" />
+                    <div className="relative">
+                      <MarkdownMath content={streamingContent} className="text-xs" />
+                      <span aria-hidden="true" className="streaming-cursor" />
+                    </div>
                   )}
                 </div>
               </div>
@@ -854,23 +856,31 @@ export function AiExplainPage({
           </div>
         )}
 
-        {toastMsg && (
+        {lastSavedMistakeId && (
           <div className="space-y-1.5 rounded-2xl bg-zinc-900 px-3 py-2 text-center text-xs text-white">
-            <div>{toastMsg}</div>
-            {lastSavedMistakeId && (
-              <div className="flex flex-wrap justify-center gap-1">
-                {ERROR_REASONS.map((r) => (
-                  <button
-                    key={r}
-                    type="button"
-                    onClick={() => void handleUpdateSavedMistakeReason(r)}
-                    className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] hover:bg-white/25"
-                  >
-                    {r}
-                  </button>
-                ))}
-              </div>
-            )}
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] text-white/85">快捷修正错因（当前：思路卡壳）</span>
+              <button
+                type="button"
+                onClick={() => setLastSavedMistakeId(null)}
+                className="rounded-full p-0.5 text-white/60 hover:text-white"
+                aria-label="关闭错因快捷栏"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+            <div className="flex flex-wrap justify-center gap-1">
+              {ERROR_REASONS.map((r) => (
+                <button
+                  key={r}
+                  type="button"
+                  onClick={() => void handleUpdateSavedMistakeReason(r)}
+                  className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] hover:bg-white/25"
+                >
+                  {r}
+                </button>
+              ))}
+            </div>
           </div>
         )}
         <div ref={bottomRef} />
@@ -881,10 +891,9 @@ export function AiExplainPage({
             type="button"
             onClick={scrollToBottom}
             aria-label="回到底部"
-            className="apple-card absolute bottom-3 right-1 z-20 inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold text-[#0F4C81] shadow-md active:scale-95"
+            className="animate-fade-in absolute bottom-3 right-2 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-black/[0.08] bg-white/80 text-[#0F4C81] shadow-md backdrop-blur-xl transition active:scale-90"
           >
-            <ArrowDown className="h-3.5 w-3.5" />
-            回到底部
+            <ArrowDown className="h-4 w-4" />
           </button>
         )}
       </div>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AudioLines,
   BookOpen,
   CalendarPlus,
   CheckCircle2,
@@ -40,6 +41,13 @@ import {
   triggerPomodoroCompleteAlert,
 } from '../utils/pomodoroStorage';
 import { syncStatusBarTheme } from '../utils/statusBar';
+import {
+  getAmbientAudioState,
+  setAmbientPreset,
+  setAmbientVolume,
+  stopAmbientAudio,
+  type AmbientPreset,
+} from '../utils/ambientAudio';
 import {
   generateCheckinPosterDataUrl,
   type PosterTheme,
@@ -144,8 +152,22 @@ export function DashboardPage({
   const [timerFeedback, setTimerFeedback] = useState<string | null>(null);
   const [zenMode, setZenMode] = useState(false);
   const [zenTheme, setZenTheme] = useState<'light' | 'dark'>('light');
+  const [ambientPreset, setAmbientPresetState] = useState<AmbientPreset>('off');
+  const [ambientVolume, setAmbientVolumeState] = useState<number>(() => getAmbientAudioState().volume);
+  const [showAmbientBar, setShowAmbientBar] = useState(false);
 
   useBackHandler(zenMode, () => setZenMode(false));
+
+  useEffect(() => {
+    if (!zenMode) {
+      stopAmbientAudio();
+      setAmbientPresetState('off');
+      setShowAmbientBar(false);
+    }
+    return () => {
+      stopAmbientAudio();
+    };
+  }, [zenMode]);
 
   useEffect(() => {
     if (zenMode && zenTheme === 'dark') {
@@ -570,7 +592,9 @@ export function DashboardPage({
           </div>
           <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-200/80">
             <div
-              className="h-full rounded-full bg-[#0F4C81] transition-all duration-500"
+              className={`h-full rounded-full bg-[#0F4C81] transition-all duration-500 ${
+                goalProgress >= 100 ? 'animate-milestone-glow' : ''
+              }`}
               style={{ width: `${goalProgress}%` }}
             />
           </div>
@@ -1117,56 +1141,160 @@ export function DashboardPage({
           </div>
 
           {/* Zen Bottom Controls */}
-          <div className="flex items-center justify-center gap-3 pb-4">
-            <button
-              type="button"
-              onClick={handleToggleTimer}
-              className={`inline-flex h-12 items-center gap-2 rounded-full px-6 text-sm font-semibold transition active:scale-95 ${
-                isZenDark
-                  ? 'bg-[#F5F5F0] text-[#141413]'
-                  : 'bg-zinc-900 text-white shadow-sm'
-              }`}
-            >
-              {isRunning ? (
-                <>
-                  <Pause className="h-4 w-4" />
-                  暂停
-                </>
-              ) : (
-                <>
-                  <Play className="h-4 w-4" />
-                  {elapsedSeconds > 0 ? '继续' : '开始专注'}
-                </>
-              )}
-            </button>
+          <div className="space-y-3 pb-4">
+            {showAmbientBar && (
+              <div
+                className={`animate-sheet-up mx-auto flex max-w-xs flex-col gap-2.5 rounded-2xl px-3.5 py-2.5 backdrop-blur-md ${
+                  isZenDark
+                    ? 'border border-white/10 bg-white/[0.06] text-zinc-200'
+                    : 'border border-black/[0.06] bg-white/85 text-zinc-700 shadow-sm'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  {(
+                    [
+                      { id: 'off', label: '静音' },
+                      { id: 'rain', label: '细雨' },
+                      { id: 'library', label: '图书馆' },
+                      { id: 'warmth', label: '暖炉' },
+                    ] as const
+                  ).map((item) => {
+                    const active = ambientPreset === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          void hapticSelection();
+                          const next = setAmbientPreset(item.id);
+                          setAmbientPresetState(next.preset);
+                        }}
+                        className={`flex-1 rounded-xl py-1.5 text-[11px] font-medium transition active:scale-95 ${
+                          active
+                            ? isZenDark
+                              ? 'bg-[#F5F5F0] text-[#141413]'
+                              : 'bg-zinc-900 text-white'
+                            : isZenDark
+                              ? 'text-zinc-400 hover:bg-white/[0.06]'
+                              : 'text-zinc-600 hover:bg-zinc-100'
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="flex items-center gap-2.5 px-1">
+                  <span
+                    className={`text-[10px] font-medium ${
+                      isZenDark ? 'text-zinc-400' : 'text-zinc-500'
+                    }`}
+                  >
+                    音量
+                  </span>
+                  <input
+                    type="range"
+                    min={0.05}
+                    max={1}
+                    step={0.05}
+                    value={ambientVolume}
+                    aria-label="白噪音音量"
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      setAmbientVolumeState(v);
+                      setAmbientVolume(v);
+                    }}
+                    className="effort-slider h-1 flex-1 bg-zinc-300/60"
+                  />
+                  <span
+                    className={`w-8 text-right text-[10px] tabular-nums ${
+                      isZenDark ? 'text-zinc-400' : 'text-zinc-500'
+                    }`}
+                  >
+                    {Math.round(ambientVolume * 100)}%
+                  </span>
+                </div>
+              </div>
+            )}
 
-            {(isRunning || elapsedSeconds > 0) && (
+            <div className="flex items-center justify-center gap-2.5">
               <button
                 type="button"
                 onClick={() => {
-                  void handleStopAndRecord().then(() => setZenMode(false));
+                  void hapticSelection();
+                  setShowAmbientBar((prev) => !prev);
                 }}
-                className="inline-flex h-12 items-center gap-1.5 rounded-full bg-[#0F4C81] px-5 text-sm font-semibold text-white shadow-sm transition active:scale-95"
+                aria-label="白噪音氛围声景"
+                className={`inline-flex h-12 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium transition active:scale-95 ${
+                  ambientPreset !== 'off'
+                    ? 'bg-[#0F4C81]/15 text-[#0F4C81] border border-[#0F4C81]/25'
+                    : isZenDark
+                      ? 'border border-white/10 bg-white/[0.06] text-zinc-300'
+                      : 'border border-black/[0.08] bg-white text-zinc-600'
+                }`}
               >
-                <Square className="h-3.5 w-3.5 fill-current" />
-                完成并记录
+                <AudioLines className={`h-4 w-4 ${ambientPreset !== 'off' ? 'animate-pulse' : ''}`} />
+                <span>
+                  {ambientPreset === 'rain'
+                    ? '细雨'
+                    : ambientPreset === 'library'
+                      ? '图书馆'
+                      : ambientPreset === 'warmth'
+                        ? '暖炉'
+                        : '声景'}
+                </span>
               </button>
-            )}
 
-            <button
-              type="button"
-              onClick={() => {
-                void hapticLight();
-                setZenMode(false);
-              }}
-              className={`inline-flex h-12 items-center justify-center rounded-full px-4 text-xs font-medium transition active:scale-95 ${
-                isZenDark
-                  ? 'border border-white/10 bg-white/[0.06] text-zinc-300'
-                  : 'border border-black/[0.08] bg-white text-zinc-600'
-              }`}
-            >
-              退出全屏
-            </button>
+              <button
+                type="button"
+                onClick={handleToggleTimer}
+                className={`inline-flex h-12 items-center gap-2 rounded-full px-6 text-sm font-semibold transition active:scale-95 ${
+                  isZenDark
+                    ? 'bg-[#F5F5F0] text-[#141413]'
+                    : 'bg-zinc-900 text-white shadow-sm'
+                }`}
+              >
+                {isRunning ? (
+                  <>
+                    <Pause className="h-4 w-4" />
+                    暂停
+                  </>
+                ) : (
+                  <>
+                    <Play className="h-4 w-4" />
+                    {elapsedSeconds > 0 ? '继续' : '开始专注'}
+                  </>
+                )}
+              </button>
+
+              {(isRunning || elapsedSeconds > 0) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleStopAndRecord().then(() => setZenMode(false));
+                  }}
+                  className="inline-flex h-12 items-center gap-1.5 rounded-full bg-[#0F4C81] px-5 text-sm font-semibold text-white shadow-sm transition active:scale-95"
+                >
+                  <Square className="h-3.5 w-3.5 fill-current" />
+                  完成并记录
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  void hapticLight();
+                  setZenMode(false);
+                }}
+                className={`inline-flex h-12 items-center justify-center rounded-full px-4 text-xs font-medium transition active:scale-95 ${
+                  isZenDark
+                    ? 'border border-white/10 bg-white/[0.06] text-zinc-300'
+                    : 'border border-black/[0.08] bg-white text-zinc-600'
+                }`}
+              >
+                退出
+              </button>
+            </div>
           </div>
         </div>
       )}

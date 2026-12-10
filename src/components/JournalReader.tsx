@@ -33,6 +33,7 @@ import {
   lookupJournalWord,
   type WordLookupResult,
 } from '../utils/journalLoader';
+import { showGlobalToast } from '../utils/toastBus';
 import { enqueueFlashcardForReview } from '../utils/reviewQueue';
 import { useBackHandler } from '../utils/backHandler';
 import { hapticSelection } from '../utils/haptics';
@@ -167,11 +168,9 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
     contextSentence: string;
   } | null>(null);
   const [noteDraft, setNoteDraft] = useState('');
-  const [toastMsg, setToastMsg] = useState<string | null>(null);
 
   const showToast = (msg: string) => {
-    setToastMsg(msg);
-    setTimeout(() => setToastMsg(null), 2200);
+    showGlobalToast(msg, 'success');
   };
 
   useEffect(() => {
@@ -704,12 +703,6 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
           }}
           className="flex-1 overflow-y-auto overscroll-contain px-4 py-5"
         >
-          {toastMsg && (
-            <div className="mb-3 rounded-xl bg-zinc-900 px-3 py-1.5 text-center text-xs text-white">
-              {toastMsg}
-            </div>
-          )}
-
           {readerTab === 'article' && (
             <div className="space-y-5">
               <div className="border-b pb-3.5" style={{ borderColor: paperMeta.border }}>
@@ -1080,12 +1073,6 @@ export function JournalReader({ journalProgress, onAskAi }: JournalReaderProps) 
           />
         </div>
       </div>
-
-      {toastMsg && (
-        <div className="rounded-xl bg-zinc-900 px-3 py-1.5 text-center text-xs text-white">
-          {toastMsg}
-        </div>
-      )}
 
       {subTab === 'list' ? (
         <div className="space-y-2.5">
